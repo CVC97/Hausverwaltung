@@ -1,0 +1,53 @@
+#pragma once
+
+#include <QDate>
+#include <QList>
+#include <QString>
+
+#include <optional>
+
+class Database;
+
+struct Apartment
+{
+    QString id; // UUID, wird beim Anlegen vergeben
+    QString houseId;
+    QString name;
+    std::optional<int> areaCenti; // Wohnfläche in Hundertstel-Quadratmetern
+
+    // Nur beim Lesen gefüllt.
+    int tenancyCount = 0;
+    QString currentTenant = {}; // leer, wenn am Stichtag nicht vermietet
+    QDate currentSince = {};
+};
+
+class ApartmentRepository
+{
+public:
+    explicit ApartmentRepository(Database &database) : m_database(database) {}
+
+    // Nach Name sortiert. Der aktuelle Mieter bezieht sich auf den Stichtag.
+    std::optional<QList<Apartment>> ofHouse(const QString &houseId, const QDate &today);
+
+    // std::nullopt, wenn es die Wohnung nicht gibt oder die Datenbank einen Fehler meldet.
+    std::optional<Apartment> find(const QString &id, const QDate &today);
+
+    // Anzahl der Wohnungen in allen Häusern, die am Stichtag nicht vermietet sind.
+    std::optional<int> vacantCount(const QDate &today);
+
+    // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
+    bool save(Apartment &apartment);
+
+    // Löscht auch alle Mietverhältnisse der Wohnung.
+    bool remove(const QString &id);
+
+    QString errorString() const { return m_error; }
+
+private:
+    // column ist die Spalte, die value entsprechen muss.
+    std::optional<QList<Apartment>> select(const QString &column, const QString &value,
+                                           const QDate &today);
+
+    Database &m_database;
+    QString m_error;
+};

@@ -1,6 +1,15 @@
-qt_add_executable(tst_houses tst_houses.cpp)
-target_link_libraries(tst_houses PRIVATE core Qt6::Test)
-add_test(NAME houses COMMAND tst_houses)
+qt_add_executable(tst_core tst_core.cpp)
+target_link_libraries(tst_core PRIVATE core Qt6::Test)
+add_test(NAME core COMMAND tst_core)
+
+qt_add_executable(tst_navigation
+    tst_navigation.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/NavigationModel.h"
+    "${PROJECT_SOURCE_DIR}/src/app/NavigationModel.cpp"
+)
+target_include_directories(tst_navigation PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_link_libraries(tst_navigation PRIVATE core Qt6::Test)
+add_test(NAME navigation COMMAND tst_navigation)
 
 # Startet das echte Programm mit leerem Datenordner und prüft, ob die Oberfläche lädt.
 add_test(NAME app_starts

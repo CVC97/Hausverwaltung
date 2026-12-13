@@ -1,0 +1,123 @@
+#include "ApartmentRepository.h"
+
+#include "Database.h"
+#include "Format.h"
+
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QUuid>
+
+#include <algorithm>
+
+std::optional<QList<Apartment>> ApartmentRepository::ofHouse(const QString &houseId,
+                                                             const QDate &today)
+{
+    return select(QStringLiteral("a.house_id"), houseId, today);
+}
+
+std::optional<Apartment> ApartmentRepository::find(const QString &id, const QDate &today)
+{
+    const auto apartments = select(QStringLiteral("a.id"), id, today);
+    if (!apartments || apartments->isEmpty())
+        return std::nullopt;
+    return apartments->constFirst();
+}
+
+std::optional<QList<Apartment>> ApartmentRepository::select(const QString &column,
+                                                            const QString &value,
+                                                            const QDate &today)
+{
+    // Mietverhältnisse überschneiden sich nie, daher höchstens eine Zeile pro Wohnung.
+    QSqlQuery query(m_database.connection());
+    query.prepare(QStringLiteral(
+        "SELECT a.id, a.name, a.area_centi,"
+        " (SELECT count(*) FROM tenancy n WHERE n.apartment_id = a.id),"
+        " t.tenant, t.start_date, a.house_id"
+        " FROM apartment a LEFT JOIN tenancy t ON t.apartment_id = a.id"
+        "  AND t.start_date <= ? AND (t.end_date IS NULL OR t.end_date >= ?)"
+        " WHERE %1 = ? ORDER BY a.id").arg(column));
+    query.addBindValue(today.toString(Qt::ISODate));
+    query.addBindValue(today.toString(Qt::ISODate));
+    query.addBindValue(value);
+    if (!query.exec()) {
+        m_error = query.lastError().text();
+        return std::nullopt;
+    }
+    QList<Apartment> apartments;
+    while (query.next()) {
+        Apartment apartment;
+        apartment.id = query.value(0).toString();
+        apartment.houseId = query.value(6).toString();
+        apartment.name = query.value(1).toString();
+        if (!query.isNull(2))
+            apartment.areaCenti = query.value(2).toInt();
+        apartment.tenancyCount = query.value(3).toInt();
+        apartment.currentTenant = query.value(4).toString();
+        apartment.currentSince = QDate::fromString(query.value(5).toString(), Qt::ISODate);
+        apartments.append(apartment);
+    }
+    std::stable_sort(apartments.begin(), apartments.end(),
+                     [](const Apartment &a, const Apartment &b) {
+                         return Format::naturalLess(a.name, b.name);
+                     });
+    return apartments;
+}
+
+std::optional<int> ApartmentRepository::vacantCount(const QDate &today)
+{
+    QSqlQuery query(m_database.connection());
+    query.prepare(QStringLiteral(
+        "SELECT count(*) FROM apartment a WHERE NOT EXISTS ("
+        " SELECT 1 FROM tenancy t WHERE t.apartment_id = a.id"
+        " AND t.start_date <= ? AND (t.end_date IS NULL OR t.end_date >= ?))"));
+    query.addBindValue(today.toString(Qt::ISODate));
+    query.addBindValue(today.toString(Qt::ISODate));
+    if (!query.exec() || !query.next()) {
+        m_error = query.lastError().text();
+        return std::nullopt;
+    }
+    return query.value(0).toInt();
+}
+
+bool ApartmentRepository::save(Apartment &apartment)
+{
+    if (apartment.name.trimmed().isEmpty()) {
+        m_error = QStringLiteral("Bitte eine Bezeichnung für die Wohnung eingeben.");
+        return false;
+    }
+    const bool isNew = apartment.id.isEmpty();
+    const QString id = isNew ? QUuid::createUuid().toString(QUuid::WithoutBraces) : apartment.id;
+
+    QSqlQuery query(m_database.connection());
+    query.prepare(isNew
+        ? QStringLiteral("INSERT INTO apartment (name, area_centi, house_id, id)"
+                         " VALUES (?, ?, ?, ?)")
+        : QStringLiteral("UPDATE apartment SET name = ?, area_centi = ?"
+                         " WHERE house_id = ? AND id = ?"));
+    query.addBindValue(Format::cleaned(apartment.name));
+    query.addBindValue(apartment.areaCenti ? QVariant(*apartment.areaCenti) : QVariant());
+    query.addBindValue(apartment.houseId);
+    query.addBindValue(id);
+    if (!query.exec()) {
+        m_error = query.lastError().text();
+        return false;
+    }
+    if (query.numRowsAffected() != 1) {
+        m_error = QStringLiteral("Die Wohnung ist nicht mehr vorhanden.");
+        return false;
+    }
+    apartment.id = id;
+    return true;
+}
+
+bool ApartmentRepository::remove(const QString &id)
+{
+    QSqlQuery query(m_database.connection());
+    query.prepare(QStringLiteral("DELETE FROM apartment WHERE id = ?"));
+    query.addBindValue(id);
+    if (!query.exec()) {
+        m_error = query.lastError().text();
+        return false;
+    }
+    return true;
+}

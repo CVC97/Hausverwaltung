@@ -7,6 +7,8 @@ T.Button {
     // Die wichtigste Aktion eines Bildschirms wird gefüllt dargestellt.
     property bool primary: false
 
+    readonly property bool accented: hovered || down
+
     implicitWidth: label.implicitWidth + leftPadding + rightPadding
     implicitHeight: Theme.controlHeight
     leftPadding: 24
@@ -23,27 +25,27 @@ T.Button {
         id: label
         text: control.text
         font: control.font
-        color: control.primary ? Theme.background : Theme.text
+        color: control.accented ? Theme.textOnAccent
+                                    : control.primary ? Theme.background : Theme.text
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-    }
 
-    background: Rectangle {
-        color: control.primary ? Theme.text : Theme.surface
-        border.width: control.hovered || control.visualFocus ? 2 : 1
-        border.color: control.hovered || control.visualFocus ? Theme.accent : Theme.border
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: control.down ? 10 : 6
-            visible: control.hovered || control.down
-            color: Theme.accent
+        Behavior on color {
+            ColorAnimation { duration: Theme.fadeDuration }
         }
     }
 
-    HoverHandler {
-        cursorShape: Qt.PointingHandCursor
+    background: Rectangle {
+        color: control.down ? Theme.accentPressed
+                            : control.hovered ? Theme.accent
+                                              : control.primary ? Theme.text : Theme.surface
+        border.width: control.visualFocus ? 3 : control.primary || control.accented ? 0 : 1
+        border.color: control.visualFocus ? Theme.accent : Theme.border
+
+        Behavior on color {
+            ColorAnimation { duration: Theme.fadeDuration }
+        }
     }
+
+    HandCursor {}
 }

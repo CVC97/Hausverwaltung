@@ -1,0 +1,71 @@
+name: Windows-Installer
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Qt installieren
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.10.2" # gleiche Version wie auf dem Entwicklungsrechner
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: MSVC einrichten
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Bauen
+        run: |
+          cmake --preset release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build --preset release
+
+      - name: Testen
+        run: ctest --preset release
+
+      - name: Programmordner zusammenstellen
+        run: cmake --install build/release --prefix build/release/dist
+
+      # Startet das fertige Programm ohne Zugriff auf die Qt-Installation des Build-Rechners.
+      # So fällt auf, wenn im Installer eine Datei fehlen würde.
+      - name: Fertiges Programm prüfen
+        run: |
+          $dist = "$PWD\build\release\dist"
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll") {
+            if (-not (Test-Path "$dist\bin\$dll")) { throw "$dll fehlt" }
+          }
+          $env:PATH = "C:\Windows\System32;C:\Windows"
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          $arguments = "--data-dir `"$env:RUNNER_TEMP\daten`" --screenshot `"$PWD\bilder`""
+          $process = Start-Process "$dist\bin\nebenkosten.exe" $arguments -PassThru
+          if (-not $process.WaitForExit(60000)) { $process.Kill(); throw "Programm reagiert nicht" }
+          if ($process.ExitCode -ne 0) { throw "Programm startet nicht fehlerfrei ($($process.ExitCode))" }
+
+      - name: Installer erstellen
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" | Select-Object -Last 1
+          if (-not $iscc) { throw "Inno Setup nicht gefunden" }
+          & $iscc.FullName build\release\setup.iss
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Installer
+          path: build/release/installer/*.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Bilder
+          path: bilder/*.png
+          if-no-files-found: error

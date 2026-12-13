@@ -11,6 +11,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=@CMAKE_BINARY_DIR@/installer
 OutputBaseFilename=Nebenkostenabrechnung-Setup-@PROJECT_VERSION@
+SetupIconFile=@CMAKE_SOURCE_DIR@/assets/logo/logo.ico
 UninstallDisplayIcon={app}\bin\nebenkosten.exe
 Compression=lzma2
 SolidCompression=yes

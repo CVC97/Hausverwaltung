@@ -20,6 +20,23 @@ const QList<QStringList> &migrations()
                            " postal_code TEXT NOT NULL DEFAULT '',"
                            " city TEXT NOT NULL DEFAULT '')"),
         },
+        {
+            // area_centi: Wohnfläche in Hundertstel-Quadratmetern, NULL = noch nicht eingetragen.
+            QStringLiteral("CREATE TABLE apartment ("
+                           " id TEXT PRIMARY KEY NOT NULL,"
+                           " house_id TEXT NOT NULL REFERENCES house(id) ON DELETE CASCADE,"
+                           " name TEXT NOT NULL,"
+                           " area_centi INTEGER)"),
+            QStringLiteral("CREATE INDEX apartment_house ON apartment(house_id)"),
+            // Datumswerte als JJJJ-MM-TT. end_date ist der letzte Miettag, NULL = läuft noch.
+            QStringLiteral("CREATE TABLE tenancy ("
+                           " id TEXT PRIMARY KEY NOT NULL,"
+                           " apartment_id TEXT NOT NULL REFERENCES apartment(id) ON DELETE CASCADE,"
+                           " tenant TEXT NOT NULL,"
+                           " start_date TEXT NOT NULL,"
+                           " end_date TEXT)"),
+            QStringLiteral("CREATE INDEX tenancy_apartment ON tenancy(apartment_id)"),
+        },
     };
     return list;
 }

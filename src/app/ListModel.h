@@ -1,41 +1,46 @@
 #pragma once
 
-#include "HouseRepository.h"
-
 #include <QAbstractListModel>
+#include <QList>
 
-// Stellt der Oberfläche die Liste der Häuser bereit.
-class HouseModel : public QAbstractListModel
+// Gemeinsame Grundlage aller Listen der Oberfläche: Jede Zeile hat Titel, Untertitel
+// und einen kurzen Zusatz am rechten Rand.
+class ListModel : public QAbstractListModel
 {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
 
 public:
-    enum Role { NameRole = Qt::UserRole + 1, AddressRole };
+    enum Role { ItemIdRole = Qt::UserRole + 1, TitleRole, SubtitleRole, DetailRole };
 
-    explicit HouseModel(Database &database, QObject *parent = nullptr);
+    struct Row
+    {
+        QString id;
+        QString title;
+        QString subtitle;
+        QString detail;
+    };
+
+    using QAbstractListModel::QAbstractListModel;
 
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    int count() const { return static_cast<int>(m_houses.size()); }
+    int count() const { return static_cast<int>(m_rows.size()); }
     QString errorMessage() const { return m_errorMessage; }
-
-    bool reload();
-    Q_INVOKABLE bool addHouse(const QString &name, const QString &street,
-                              const QString &postalCode, const QString &city);
     Q_INVOKABLE void clearError() { setError({}); }
 
 signals:
     void countChanged();
     void errorMessageChanged();
 
-private:
+protected:
+    void setRows(const QList<Row> &rows);
     void setError(const QString &message);
 
-    HouseRepository m_repository;
-    QList<House> m_houses;
+private:
+    QList<Row> m_rows;
     QString m_errorMessage;
 };

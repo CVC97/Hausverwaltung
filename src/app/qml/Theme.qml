@@ -7,8 +7,11 @@ QtObject {
     property bool dark: true
 
     readonly property color accent: "#fa2a55"
+    readonly property color accentPressed: "#d41d44"
+    readonly property color textOnAccent: "#ffffff"
     readonly property color background: dark ? "#1e1e1e" : "#ffffff"
     readonly property color surface: dark ? "#2a2a2a" : "#f0f0f0"
+    readonly property color surfaceHover: dark ? "#363636" : "#e4e4e4"
     readonly property color border: dark ? "#6e6e6e" : "#8a8a8a"
     readonly property color text: dark ? "#ffffff" : "#2a2a2a"
     readonly property color textMuted: dark ? "#b8b8b8" : "#5a5a5a"
@@ -20,5 +23,9 @@ QtObject {
 
     readonly property int spacing: 16
     readonly property int margin: 40
+    readonly property int sidebarWidth: 332
+    readonly property int contentWidth: 1200
     readonly property int controlHeight: 52
+    readonly property int formWidth: 640
+    readonly property int fadeDuration: 120
 }

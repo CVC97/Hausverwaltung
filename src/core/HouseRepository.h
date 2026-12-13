@@ -14,6 +14,10 @@ struct House
     QString street;
     QString postalCode;
     QString city;
+
+    // Nur beim Lesen gefüllt.
+    int apartmentCount = 0;
+    int tenancyCount = 0;
 };
 
 // Einzige Stelle, an der Häuser aus der Datenbank gelesen oder geschrieben werden.
@@ -22,11 +26,14 @@ class HouseRepository
 public:
     explicit HouseRepository(Database &database) : m_database(database) {}
 
-    // Alphabetisch nach Name; std::nullopt bei einem Datenbankfehler.
+    // Nach Name sortiert; std::nullopt bei einem Datenbankfehler.
     std::optional<QList<House>> all();
 
-    // Vergibt die ID und speichert. Ein leerer Name wird abgelehnt.
-    bool add(House &house);
+    // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
+    bool save(House &house);
+
+    // Löscht auch alle Wohnungen und Mietverhältnisse des Hauses.
+    bool remove(const QString &id);
 
     QString errorString() const { return m_error; }
 

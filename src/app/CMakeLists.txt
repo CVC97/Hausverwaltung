@@ -1,6 +1,8 @@
 qt_add_executable(nebenkosten
     main.cpp
-    HouseModel.h HouseModel.cpp
+    ListModel.h ListModel.cpp
+    Models.h Models.cpp
+    NavigationModel.h NavigationModel.cpp
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -10,9 +12,26 @@ set(qml_files
     qml/Main.qml
     qml/Theme.qml
     qml/AppButton.qml
+    qml/AppScrollBar.qml
     qml/AppTextField.qml
-    qml/HousesPage.qml
-    qml/NewHousePage.qml
+    qml/Breadcrumbs.qml
+    qml/ConfirmDialog.qml
+    qml/ContextMenu.qml
+    qml/ErrorNote.qml
+    qml/HandCursor.qml
+    qml/Icon.qml
+    qml/IconButton.qml
+    qml/Logo.qml
+    qml/MenuBar.qml
+    qml/NavigationItem.qml
+    qml/SectionHeader.qml
+    qml/Sidebar.qml
+    qml/ItemList.qml
+    qml/FormPage.qml
+    qml/ListPage.qml
+    qml/HouseForm.qml
+    qml/ApartmentForm.qml
+    qml/TenancyForm.qml
 )
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)
@@ -31,6 +50,16 @@ qt_add_resources(nebenkosten fonts
         "${PROJECT_SOURCE_DIR}/assets/fonts/Inter-Regular.otf"
         "${PROJECT_SOURCE_DIR}/assets/fonts/Inter-SemiBold.otf"
 )
+
+qt_add_resources(nebenkosten logo
+    PREFIX /logo
+    BASE "${PROJECT_SOURCE_DIR}/assets/logo"
+    FILES "${PROJECT_SOURCE_DIR}/assets/logo/logo.png"
+)
+
+if(WIN32)
+    target_sources(nebenkosten PRIVATE app.rc) # Symbol der .exe-Datei
+endif()
 
 target_compile_definitions(nebenkosten PRIVATE APP_VERSION="${PROJECT_VERSION}")
 target_link_libraries(nebenkosten PRIVATE core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)

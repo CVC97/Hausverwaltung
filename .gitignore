@@ -1,0 +1,10 @@
+# Build
+build/
+CMakeUserPresets.json
+CMakeLists.txt.user
+
+# Daten: echte Mieterdaten gehören nie ins Repository
+*.sqlite
+*.sqlite-journal
+*.db
+/daten/

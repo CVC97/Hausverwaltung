@@ -1,10 +1,12 @@
 #include "Database.h"
-#include "HouseModel.h"
+#include "Models.h"
+#include "NavigationModel.h"
 
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -63,16 +65,20 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     loadFont();
+    QGuiApplication::setWindowIcon(QIcon(u":/logo/logo.png"_s));
 
     const QDir dataDir(QDir(parser.value(dataDirOption)).absolutePath());
     Database database;
     HouseModel houses(database);
+    ApartmentModel apartments(database);
+    TenancyModel tenancies(database);
+    NavigationModel navigation(database);
     QString startupError;
     if (!dataDir.mkpath(u"."_s))
         startupError = u"Der Ordner %1 kann nicht angelegt werden."_s.arg(dataDir.path());
     else if (!database.open(dataDir.filePath(u"nebenkosten.sqlite"_s)))
         startupError = database.errorString();
-    else if (!houses.reload())
+    else if (!houses.load())
         startupError = houses.errorMessage();
 
     QQmlApplicationEngine engine;
@@ -80,6 +86,9 @@ int main(int argc, char *argv[])
     QObject::connect(&engine, &QQmlEngine::warnings, &app, [&hadWarnings] { hadWarnings = true; });
     engine.setInitialProperties({
         {u"houses"_s, QVariant::fromValue(&houses)},
+        {u"apartments"_s, QVariant::fromValue(&apartments)},
+        {u"tenancies"_s, QVariant::fromValue(&tenancies)},
+        {u"navigation"_s, QVariant::fromValue(&navigation)},
         {u"startupError"_s, startupError},
         {u"settingsFile"_s, QUrl::fromLocalFile(dataDir.filePath(u"einstellungen.ini"_s))},
     });
