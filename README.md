@@ -1,6 +1,6 @@
 # Nebenkostenabrechnung
 
-Programm für private Vermieter, gebaut mit C++20, Qt 6.10 (QML) und SQLite. Planung und Entscheidungen stehen in [design_notes.md](design_notes.md).
+Programm für private Vermieter, gebaut mit C++20, Qt 6.10 (QML) und SQLite.
 
 ## Bauen, starten, testen
 
