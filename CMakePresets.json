@@ -16,6 +16,7 @@
       "displayName": "Auslieferung",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
+      "installDir": "${sourceDir}/build/release/dist",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
   ],

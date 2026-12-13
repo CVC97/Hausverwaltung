@@ -77,6 +77,8 @@ if(WIN32)
         TARGET nebenkosten
         OUTPUT_SCRIPT deploy_script
         NO_COMPILER_RUNTIME
+        # Gebraucht wird nur SQLite. Die anderen Treiber verlangen fremde Datenbank-Programme.
+        EXCLUDE_PLUGINS qsqlibase qsqlmimer qsqloci qsqlodbc qsqlpsql
     )
     install(SCRIPT "${deploy_script}")
 

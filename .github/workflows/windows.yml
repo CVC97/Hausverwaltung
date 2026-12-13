@@ -34,7 +34,7 @@ jobs:
         run: ctest --preset release
 
       - name: Programmordner zusammenstellen
-        run: cmake --install build/release --prefix build/release/dist
+        run: cmake --install build/release # Zielordner: "installDir" in CMakePresets.json
 
       # Startet das fertige Programm ohne Zugriff auf die Qt-Installation des Build-Rechners.
       # So fällt auf, wenn im Installer eine Datei fehlen würde.
