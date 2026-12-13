@@ -1,0 +1,36 @@
+; Inno-Setup-Skript. CMake ersetzt die @...@-Werte und schreibt setup.iss in den Build-Ordner.
+; Die AppId nie aendern, sonst erkennt Windows Updates nicht mehr als dasselbe Programm.
+[Setup]
+AppId={{7E1B0F52-3C0B-4D0E-9C0F-5A6D4B1E2F73}
+AppName=Nebenkostenabrechnung
+AppVersion=@PROJECT_VERSION@
+DefaultDirName={autopf}\Nebenkostenabrechnung
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=@CMAKE_BINARY_DIR@/installer
+OutputBaseFilename=Nebenkostenabrechnung-Setup-@PROJECT_VERSION@
+UninstallDisplayIcon={app}\bin\nebenkosten.exe
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+
+[InstallDelete]
+; Alte Programmdateien vor einem Update entfernen. Die Daten liegen in einem anderen Ordner.
+Type: filesandordirs; Name: "{app}\bin"
+Type: filesandordirs; Name: "{app}\plugins"
+Type: filesandordirs; Name: "{app}\qml"
+
+[Files]
+Source: "@CMAKE_BINARY_DIR@/dist/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{autoprograms}\Nebenkostenabrechnung"; Filename: "{app}\bin\nebenkosten.exe"
+Name: "{autodesktop}\Nebenkostenabrechnung"; Filename: "{app}\bin\nebenkosten.exe"
+
+[Run]
+Filename: "{app}\bin\nebenkosten.exe"; Description: "{cm:LaunchProgram,Nebenkostenabrechnung}"; Flags: nowait postinstall skipifsilent

@@ -1,0 +1,24 @@
+pragma Singleton
+import QtQuick
+
+// Alle Farben und Maße der Oberfläche an einer Stelle.
+// Regel: Schrift nur in text/textMuted, accent nur für Flächen, Linien und Hover.
+QtObject {
+    property bool dark: true
+
+    readonly property color accent: "#fa2a55"
+    readonly property color background: dark ? "#1e1e1e" : "#ffffff"
+    readonly property color surface: dark ? "#2a2a2a" : "#f0f0f0"
+    readonly property color border: dark ? "#6e6e6e" : "#8a8a8a"
+    readonly property color text: dark ? "#ffffff" : "#2a2a2a"
+    readonly property color textMuted: dark ? "#b8b8b8" : "#5a5a5a"
+
+    readonly property string fontFamily: "Inter"
+    readonly property int fontNormal: 18
+    readonly property int fontLarge: 22
+    readonly property int fontTitle: 34
+
+    readonly property int spacing: 16
+    readonly property int margin: 40
+    readonly property int controlHeight: 52
+}
