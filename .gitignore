@@ -8,5 +8,6 @@ CMakeLists.txt.user
 *.sqlite-journal
 *.db
 /daten/
+/external_images/
 
 design_notes.md
