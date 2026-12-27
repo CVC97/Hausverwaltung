@@ -13,6 +13,7 @@ Window {
     required property var billing
     required property var landlord
     required property var letters
+    required property var backups
     required property var navigation
     required property string startupError
     required property url settingsFile
@@ -74,6 +75,11 @@ Window {
     }
 
     function showPlace() {
+        if (startupError.length > 0) {
+            onForm = false
+            load(errorPage)
+            return
+        }
         const here = history[position]
         select(here)
         onForm = false
@@ -161,6 +167,27 @@ Window {
             action.call()
     }
 
+    property bool closeConfirmed: false
+
+    onClosing: close => {
+        if (closeConfirmed || startupError.length > 0)
+            return
+        close.accepted = false
+        leave(() => Qt.callLater(finishClosing)) // erst eine Rückfrage zu Ende bringen
+    }
+
+    function finishClosing() {
+        const quit = () => {
+            closeConfirmed = true
+            Qt.callLater(window.close)
+        }
+        const problem = backups.closingProblem()
+        if (problem.length === 0)
+            quit()
+        else
+            confirm.ask("Ohne Kopie beenden?", problem, "Zurück", "Trotzdem beenden", quit)
+    }
+
     // --- Anlegen, Bearbeiten, Löschen ---
 
     function openForm(form: Component, id: string, title: string) {
@@ -168,6 +195,27 @@ Window {
         formTitle = title
         onForm = true
         load(form)
+    }
+
+    function showData() {
+        if (startupError.length === 0)
+            select(at())
+        openForm(dataPage, "", "Daten")
+    }
+
+    function restore(path: string) {
+        const text = backups.restoreText(path)
+        if (text.length === 0)
+            return
+        confirm.ask("Daten ersetzen?", text, "Nein, abbrechen", "Ja, ersetzen", () => {
+            if (!backups.restore(path))
+                return
+            // Nichts Gemerktes passt noch zu den neuen Daten.
+            startupError = ""
+            history = [at()]
+            position = 0
+            select(at())
+        })
     }
 
     function editLandlord() {
@@ -283,12 +331,7 @@ Window {
     title: "Nebenkostenabrechnung"
     color: Theme.background
 
-    Component.onCompleted: {
-        if (startupError.length > 0)
-            page.sourceComponent = errorPage
-        else
-            showPlace()
-    }
+    Component.onCompleted: showPlace()
 
     Settings {
         id: settings
@@ -331,6 +374,8 @@ Window {
             canGoForward: !window.onForm && window.position < window.history.length - 1
             onBackRequested: window.leave(window.goBack)
             onForwardRequested: window.goForward()
+            dataAttention: window.backups.reminder.length > 0
+            onDataRequested: window.leave(window.showData)
             landlordEnabled: window.startupError.length === 0
             onLandlordRequested: window.leave(window.editLandlord)
             onThemeToggled: settings.dark = !settings.dark
@@ -394,6 +439,34 @@ Window {
             onMenuRequested: (itemId, source, position) =>
                 window.showPlaceMenu(window.at(itemId), source, position)
             onNewRequested: window.newHouse()
+            sectionsVisible: window.backups.reminder.length > 0
+
+            ColumnLayout {
+                objectName: "backupReminder"
+                Layout.fillWidth: true
+                spacing: 16
+
+                ErrorNote {
+                    Layout.fillWidth: true
+                    message: window.backups.reminder
+                }
+
+                RowLayout {
+                    spacing: Theme.spacing
+
+                    AppButton {
+                        objectName: "reminderButton"
+                        text: "Datensicherung öffnen"
+                        onClicked: window.showData()
+                    }
+
+                    AppButton {
+                        objectName: "laterButton"
+                        text: "Morgen erinnern"
+                        onClicked: window.backups.remindLater()
+                    }
+                }
+            }
         }
     }
 
@@ -587,10 +660,21 @@ Window {
     }
 
     Component {
+        id: dataPage
+
+        DataPage {
+            model: window.backups
+            onRestoreRequested: path => window.restore(path)
+        }
+    }
+
+    Component {
         id: errorPage
 
         Text {
             text: "Die Daten können nicht geöffnet werden.\n\n" + window.startupError
+                  + "\n\nEine frühere Sicherung lässt sich oben rechts unter „Daten sichern und "
+                  + "übertragen“ zurückholen."
             color: Theme.text
             font.pixelSize: Theme.fontLarge
             wrapMode: Text.WordWrap

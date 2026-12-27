@@ -71,12 +71,6 @@ FormPage {
             next.forceActiveFocus(Qt.TabFocusReason)
     }
 
-    // Eine von mehreren Möglichkeiten; die gewählte ist gefüllt.
-    component ChoiceButton: AppButton {
-        Accessible.role: Accessible.RadioButton
-        Accessible.checked: primary
-    }
-
     // Zwei gleich breite Spalten. Ein Betrag nimmt immer genau eine davon ein, auch wenn
     // daneben nichts steht, damit seine Breite nicht vom Zufall abhängt.
     component TwoColumns: RowLayout {
@@ -275,28 +269,13 @@ FormPage {
         visible: form.waterPosition >= 0
         spacing: 8
 
-        Text {
-            text: "Verteilt auf die Mieter nach"
-            color: Theme.text
-            font.pixelSize: Theme.fontNormal
-        }
-
-        TwoColumns {
-            ChoiceButton {
-                objectName: "waterByPersons"
-                Layout.fillWidth: true
-                text: "Personen"
-                primary: form.waterCostKey === form.personsKey
-                onClicked: form.setWater(form.waterPosition, form.personsKey)
-            }
-
-            ChoiceButton {
-                objectName: "waterByVolume"
-                Layout.fillWidth: true
-                text: "Verbrauch in m³"
-                primary: form.waterCostKey === form.waterKey
-                onClicked: form.setWater(form.waterPosition, form.waterKey)
-            }
+        ChoiceRow {
+            objectName: "waterChoice"
+            label: "Verteilt auf die Mieter nach"
+            options: [{ value: form.personsKey, text: "Personen" },
+                      { value: form.waterKey, text: "Verbrauch in m³" }]
+            value: form.waterCostKey
+            onChosen: value => form.setWater(form.waterPosition, value)
         }
 
         // Immer so hoch wie der längere Text, damit beim Umschalten nichts darunter springt.

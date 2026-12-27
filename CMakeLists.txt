@@ -14,6 +14,10 @@ else()
     add_compile_options(-Wall -Wextra)
 endif()
 
+# Fremder Code (MIT-Lizenz), unverändert übernommen: https://github.com/nayuki/QR-Code-generator
+add_library(qrcodegen STATIC third_party/qrcodegen/qrcodegen.hpp third_party/qrcodegen/qrcodegen.cpp)
+target_include_directories(qrcodegen SYSTEM PUBLIC third_party/qrcodegen)
+
 add_subdirectory(src/core)
 add_subdirectory(src/app)
 

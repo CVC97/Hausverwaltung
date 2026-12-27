@@ -1,3 +1,4 @@
+#include "BackupModel.h"
 #include "Database.h"
 #include "LetterModels.h"
 #include "Models.h"
@@ -12,6 +13,7 @@
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -84,13 +86,23 @@ int main(int argc, char *argv[])
                                ? dataDir.filePath(u"Abrechnungen"_s)
                                : documents.filePath(u"Nebenkostenabrechnungen"_s));
     NavigationModel navigation(database);
+    QSettings settings(dataDir.filePath(u"einstellungen.ini"_s), QSettings::IniFormat);
+    BackupStore backupStore(database, dataDir.filePath(u"nebenkosten.sqlite"_s),
+                            dataDir.filePath(u"Sicherungen"_s));
+    BackupModel backups(backupStore, settings);
     QString startupError;
     if (!dataDir.mkpath(u"."_s))
         startupError = u"Der Ordner %1 kann nicht angelegt werden."_s.arg(dataDir.path());
-    else if (!database.open(dataDir.filePath(u"nebenkosten.sqlite"_s)))
-        startupError = database.errorString();
+    else if (!backupStore.open())
+        startupError = backupStore.errorString();
     else if (!houses.load())
         startupError = houses.errorMessage();
+
+    if (startupError.isEmpty()) {
+        backups.backUpQuietly();
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, &backups,
+                         &BackupModel::backUpQuietly);
+    }
 
     QQmlApplicationEngine engine;
     bool hadWarnings = false;
@@ -103,6 +115,7 @@ int main(int argc, char *argv[])
         {u"billing"_s, QVariant::fromValue(&billing)},
         {u"landlord"_s, QVariant::fromValue(&landlord)},
         {u"letters"_s, QVariant::fromValue(&letters)},
+        {u"backups"_s, QVariant::fromValue(&backups)},
         {u"navigation"_s, QVariant::fromValue(&navigation)},
         {u"startupError"_s, startupError},
         {u"settingsFile"_s, QUrl::fromLocalFile(dataDir.filePath(u"einstellungen.ini"_s))},

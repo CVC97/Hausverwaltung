@@ -27,6 +27,7 @@ Shape {
         "person": "M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 Z M4 21 V19 L8 15 H16 L20 19 V21",
         "bill": "M5 3 H19 V21 H5 Z M8 8 H16 M8 12 H16 M8 16 H12",
         "letter": "M3 5 H21 V19 H3 Z M3 6 L12 13 L21 6",
+        "data": "M3 4 H21 V9 H3 Z M5 9 V20 H19 V9 M10 13 H14",
         "door": "M6 21 V3 H18 V21 M3 21 H21 M14 11 V13"
     })
 

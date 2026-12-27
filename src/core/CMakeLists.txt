@@ -1,5 +1,6 @@
 # Daten und Rechenlogik, bewusst ohne Abhängigkeit zur Oberfläche.
 qt_add_library(core STATIC
+    BackupStore.h BackupStore.cpp
     Database.h Database.cpp
     Format.h Format.cpp
     HouseRepository.h HouseRepository.cpp

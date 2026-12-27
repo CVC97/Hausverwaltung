@@ -9,9 +9,11 @@ Rectangle {
     property bool canGoBack: false
     property bool canGoForward: false
     property bool landlordEnabled: true
+    property bool dataAttention: false // Hinweis zur Datensicherung
 
     signal backRequested()
     signal forwardRequested()
+    signal dataRequested()
     signal landlordRequested()
     signal themeToggled()
 
@@ -77,9 +79,26 @@ Rectangle {
         }
 
         IconButton {
+            objectName: "dataButton"
+            symbol: "data"
+            text: "Daten sichern und übertragen"
+            onClicked: root.dataRequested()
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 8
+                visible: root.dataAttention
+                width: 10
+                height: 10
+                color: Theme.accent
+            }
+        }
+
+        IconButton {
             objectName: "landlordButton"
             symbol: "letter"
-            text: "Angaben zum Vermieter"
+            text: "Vermieter und Brief"
             enabled: root.landlordEnabled
             onClicked: root.landlordRequested()
         }

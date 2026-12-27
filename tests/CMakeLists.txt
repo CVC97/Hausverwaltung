@@ -2,6 +2,17 @@ qt_add_executable(tst_core tst_core.cpp)
 target_link_libraries(tst_core PRIVATE core Qt6::Test)
 add_test(NAME core COMMAND tst_core)
 
+qt_add_executable(tst_backup
+    tst_backup.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/BackupModel.h"
+    "${PROJECT_SOURCE_DIR}/src/app/BackupModel.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/ListModel.h"
+    "${PROJECT_SOURCE_DIR}/src/app/ListModel.cpp"
+)
+target_include_directories(tst_backup PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_link_libraries(tst_backup PRIVATE core Qt6::Test)
+add_test(NAME backup COMMAND tst_backup)
+
 qt_add_executable(tst_navigation
     tst_navigation.cpp
     "${PROJECT_SOURCE_DIR}/src/app/NavigationModel.h"
@@ -17,7 +28,7 @@ qt_add_executable(tst_letter
     "${PROJECT_SOURCE_DIR}/src/app/Letter.cpp"
 )
 target_include_directories(tst_letter PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
-target_link_libraries(tst_letter PRIVATE core Qt6::Gui Qt6::Test)
+target_link_libraries(tst_letter PRIVATE core qrcodegen Qt6::Gui Qt6::Test)
 add_test(NAME letter COMMAND tst_letter)
 
 # Startet das echte Programm mit leerem Datenordner und prüft, ob die Oberfläche lädt.

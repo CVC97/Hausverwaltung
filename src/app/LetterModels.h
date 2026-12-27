@@ -20,7 +20,13 @@ public:
     Q_INVOKABLE QVariantMap values(const QString &id);
     Q_INVOKABLE QString save(const QVariantMap &values);
 
+    // Brief mit erfundenem Mieter und den noch nicht gespeicherten Angaben des Formulars.
+    // Ergebnis: Adresse der Datei zum Öffnen, leer bei einem Fehler.
+    Q_INVOKABLE QUrl preview(const QVariantMap &values);
+
 private:
+    std::optional<Landlord> parse(const QVariantMap &values);
+
     LandlordRepository m_repository;
 };
 

@@ -24,5 +24,17 @@ struct Letter
     // Dateiname, der auf jedem System erlaubt ist.
     QString fileName() const;
 
+    // Letzter Tag für die Nachzahlung.
+    QDate dueDate() const { return date.addDays(landlord.letter.paymentDays); }
+
+    // Verwendungszweck der Überweisung.
+    QString reference() const;
+
+    // Inhalt des QR-Codes für Banking-Apps (Standard EPC069-12), leer ohne Nachzahlung.
+    QString paymentCode() const;
+
     bool writePdf(QIODevice *device) const;
+
+    // Erfundene Abrechnung, um die Gestaltung anzusehen. Leere Angaben werden ersetzt.
+    static Letter sample(const Landlord &landlord);
 };

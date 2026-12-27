@@ -1,5 +1,6 @@
 qt_add_executable(nebenkosten
     main.cpp
+    BackupModel.h BackupModel.cpp
     ListModel.h ListModel.cpp
     Models.h Models.cpp
     StatementModels.h StatementModels.cpp
@@ -20,8 +21,11 @@ set(qml_files
     qml/AppTextField.qml
     qml/BillingRow.qml
     qml/Breadcrumbs.qml
+    qml/ChoiceButton.qml
+    qml/ChoiceRow.qml
     qml/ConfirmDialog.qml
     qml/ContextMenu.qml
+    qml/DataPage.qml
     qml/ErrorNote.qml
     qml/HandCursor.qml
     qml/Icon.qml
@@ -74,7 +78,7 @@ if(WIN32)
 endif()
 
 target_compile_definitions(nebenkosten PRIVATE APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(nebenkosten PRIVATE core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
+target_link_libraries(nebenkosten PRIVATE core qrcodegen Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
 set_target_properties(nebenkosten PROPERTIES WIN32_EXECUTABLE TRUE)
 if(NOT WIN32)
     # Der Scan wird nur für den Windows-Installer gebraucht und erzeugt sonst Fehlalarme.

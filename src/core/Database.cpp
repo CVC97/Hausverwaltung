@@ -114,6 +114,13 @@ const QList<QStringList> &migrations()
                            "  AND c.cost_key IN ('water', 'persons'))"),
             QStringLiteral("ALTER TABLE statement DROP COLUMN water_milli"),
         },
+        {
+            // Gestaltung des Briefs, siehe LetterOptions.
+            QStringLiteral("ALTER TABLE landlord ADD COLUMN classic INTEGER NOT NULL DEFAULT 0"),
+            QStringLiteral("ALTER TABLE landlord ADD COLUMN qr_code INTEGER NOT NULL DEFAULT 1"),
+            QStringLiteral("ALTER TABLE landlord ADD COLUMN explanation INTEGER NOT NULL DEFAULT 0"),
+            QStringLiteral("ALTER TABLE landlord ADD COLUMN payment_days INTEGER NOT NULL DEFAULT 14"),
+        },
     };
     return list;
 }
@@ -137,8 +144,21 @@ QSqlDatabase Database::connection() const
     return QSqlDatabase::database(m_connectionName, false);
 }
 
-bool Database::open(const QString &filePath)
+int Database::latestVersion()
 {
+    return static_cast<int>(migrations().size());
+}
+
+void Database::close()
+{
+    m_ready = false;
+    connection().close();
+}
+
+bool Database::open(const QString &filePath, const std::function<bool(bool)> &prepare)
+{
+    m_ready = false;
+    m_error.clear();
     QSqlDatabase db = connection();
     db.setDatabaseName(filePath);
     if (!db.open()) {
@@ -150,10 +170,12 @@ bool Database::open(const QString &filePath)
         m_error = query.lastError().text();
         return false;
     }
-    return migrate();
+    query.finish();
+    m_ready = migrate(prepare);
+    return m_ready;
 }
 
-bool Database::migrate()
+bool Database::migrate(const std::function<bool(bool)> &prepare)
 {
     QSqlDatabase db = connection();
     QSqlQuery query(db);
@@ -169,6 +191,9 @@ bool Database::migrate()
                                  "Bitte das Programm aktualisieren.");
         return false;
     }
+
+    if (prepare && !prepare(version > 0 && version < latestVersion()))
+        return false;
 
     for (int next = version; next < migrations().size(); ++next) {
         if (!db.transaction()) {

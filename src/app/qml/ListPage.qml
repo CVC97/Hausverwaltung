@@ -18,6 +18,7 @@ Item {
 
     // Weitere Abschnitte über der Liste.
     default property alias sections: sectionColumn.data
+    property bool sectionsVisible: true
 
     signal newRequested()
     signal opened(string itemId)
@@ -48,7 +49,7 @@ Item {
                 id: sectionColumn
                 Layout.fillWidth: true
                 Layout.bottomMargin: 12
-                visible: children.length > 0
+                visible: root.sectionsVisible && children.length > 0
                 spacing: 20
             }
 

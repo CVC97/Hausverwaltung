@@ -66,8 +66,42 @@ private slots:
 
     void pagesFollowContent()
     {
-        QCOMPARE(pages(example(10)), 1); // so viele Posten wie im Beispiel des Auftraggebers
-        QCOMPARE(pages(example(40)), 2);
+        for (const bool classic : {false, true}) {
+            Letter letter = example(10); // so viele Posten wie im Beispiel des Auftraggebers
+            letter.landlord.letter.classic = classic;
+            QCOMPARE(pages(letter), 1);
+            letter.landlord.letter.explanation = true;
+            QCOMPARE(pages(letter), 2);
+            letter = example(40);
+            letter.landlord.letter.classic = classic;
+            QCOMPARE(pages(letter), 2);
+        }
+        // Ein Posten Heizkosten und neun weitere passen in beiden Gestaltungen auf eine Seite.
+        Letter full = Letter::sample(example(1).landlord);
+        full.share.lines.append(full.share.lines.constLast());
+        QCOMPARE(full.share.lines.size(), 10);
+        for (const bool classic : {false, true}) {
+            full.landlord.letter.classic = classic;
+            QCOMPARE(pages(full), 1);
+        }
+    }
+
+    void paymentCodeFollowsStandard()
+    {
+        Letter letter = example(1);
+        letter.share.operatingPrepaidCents = 2695;
+        QCOMPARE(letter.dueDate(), QDate(2026, 3, 30));
+        QCOMPARE(letter.paymentCode(),
+                 u"BCD\n002\n1\nSCT\nMUSTDEFFXXX\nErika Beispiel\nDE89370400440532013000\n"
+                 "EUR73.05\n\n\nNebenkosten 2025, EG, Max Muster"_s);
+        letter.share.tenancy.tenant = QString(300, u'x');
+        QCOMPARE(letter.reference().size(), 140);
+        letter.landlord.name = QString(300, u'x');
+        QCOMPARE(pages(letter), 1); // auch der längste Inhalt passt in den Code
+        letter.share.operatingPrepaidCents = 10000;
+        QVERIFY(letter.paymentCode().isEmpty());
+        letter.share.operatingPrepaidCents = 20000;
+        QVERIFY(letter.paymentCode().isEmpty()); // Guthaben
     }
 
 private:
@@ -76,7 +110,7 @@ private:
         Letter letter;
         letter.landlord = {u"Erika Beispiel"_s, u"Hauptstr. 1"_s, u"12345"_s, u"Musterstadt"_s,
                            u"01234/567"_s, u"01234/568"_s, u"erika@example.org"_s, u"Musterbank"_s,
-                           u"DE89370400440532013000"_s, u"MUSTDEFFXXX"_s};
+                           u"DE89370400440532013000"_s, u"MUSTDEFFXXX"_s, {}};
         letter.house.name = u"Mehrfamilienhaus"_s;
         letter.house.street = u"Musterweg 1"_s;
         letter.house.postalCode = u"12345"_s;

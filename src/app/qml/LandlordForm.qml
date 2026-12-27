@@ -5,11 +5,18 @@ import QtQuick.Layouts
 FormPage {
     id: form
 
-    title: "Angaben zum Vermieter"
+    property bool classic: initial.classic ?? false
+    property bool qrCode: initial.qrCode ?? true
+    property bool explanation: initial.explanation ?? false
+
+    readonly property var yesNo: [{ value: true, text: "Ja" }, { value: false, text: "Nein" }]
+
+    title: "Vermieter und Brief"
     collect: () => ({
         name: nameField.text, street: streetField.text, postalCode: postalCodeField.text,
         city: cityField.text, phone: phoneField.text, fax: faxField.text, email: emailField.text,
-        bank: bankField.text, iban: ibanField.text, bic: bicField.text
+        bank: bankField.text, iban: ibanField.text, bic: bicField.text,
+        classic: classic, qrCode: qrCode, explanation: explanation, paymentDays: daysField.text
     })
 
     Text {
@@ -129,5 +136,66 @@ FormPage {
         text: form.initial.bic ?? ""
         onEdited: form.edited()
         onAccepted: form.save()
+    }
+
+    FormSection {
+        title: "Gestaltung des Briefs"
+        hint: "„Übersichtlich“ zeigt das Ergebnis zuerst und trennt Heizkosten und "
+              + "Betriebskosten. „Klassisch“ ist eine große Tabelle wie bisher."
+    }
+
+    ChoiceRow {
+        objectName: "layoutChoice"
+        label: "Aufbau"
+        options: [{ value: false, text: "Übersichtlich" }, { value: true, text: "Klassisch" }]
+        value: form.classic
+        onChosen: value => {
+            form.classic = value
+            form.edited()
+        }
+    }
+
+    ChoiceRow {
+        objectName: "qrChoice"
+        label: "QR-Code zum Überweisen mit der Banking-App"
+        options: form.yesNo
+        value: form.qrCode
+        onChosen: value => {
+            form.qrCode = value
+            form.edited()
+        }
+    }
+
+    ChoiceRow {
+        objectName: "explanationChoice"
+        label: "Zusätzliche Seite, die die Verteilung erklärt"
+        options: form.yesNo
+        value: form.explanation
+        onChosen: value => {
+            form.explanation = value
+            form.edited()
+        }
+    }
+
+    AppTextField {
+        id: daysField
+        objectName: "daysField"
+        Layout.fillWidth: true
+        label: "Zahlungsziel in Tagen"
+        hint: "ab dem Datum des Briefs"
+        text: form.initial.paymentDays ?? "14"
+        onEdited: form.edited()
+        onAccepted: form.save()
+    }
+
+    AppButton {
+        objectName: "previewButton"
+        Layout.fillWidth: true
+        text: "Muster ansehen"
+        onClicked: {
+            const file = form.model.preview(form.collect.call())
+            if (file.toString().length > 0)
+                Qt.openUrlExternally(file)
+        }
     }
 }

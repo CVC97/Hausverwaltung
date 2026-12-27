@@ -262,9 +262,16 @@ private slots:
         Landlord landlord;
         landlord.name = u"Erika Beispiel"_s;
         QVERIFY2(repository.save(landlord), qPrintable(repository.errorString()));
+        QVERIFY(repository.load()->letter.qrCode);
+        QCOMPARE(repository.load()->letter.paymentDays, 14);
         landlord.city = u"Musterstadt"_s;
+        landlord.letter = {true, false, true, 30};
         QVERIFY2(repository.save(landlord), qPrintable(repository.errorString()));
         QCOMPARE(repository.load()->city, u"Musterstadt"_s);
+        QVERIFY(repository.load()->letter.classic);
+        QVERIFY(!repository.load()->letter.qrCode);
+        QVERIFY(repository.load()->letter.explanation);
+        QCOMPARE(repository.load()->letter.paymentDays, 30);
         QCOMPARE(rows(u"landlord"_s), 1);
     }
 

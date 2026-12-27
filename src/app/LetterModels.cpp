@@ -5,6 +5,7 @@
 
 #include <QDir>
 #include <QSaveFile>
+#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -30,29 +31,68 @@ QVariantMap LandlordModel::values(const QString &)
             {u"email"_s, landlord->email},
             {u"bank"_s, landlord->bank},
             {u"iban"_s, Format::iban(landlord->iban)},
-            {u"bic"_s, landlord->bic}};
+            {u"bic"_s, landlord->bic},
+            {u"classic"_s, landlord->letter.classic},
+            {u"qrCode"_s, landlord->letter.qrCode},
+            {u"explanation"_s, landlord->letter.explanation},
+            {u"paymentDays"_s, QString::number(landlord->letter.paymentDays)}};
 }
 
-QString LandlordModel::save(const QVariantMap &values)
+std::optional<Landlord> LandlordModel::parse(const QVariantMap &values)
 {
     const auto text = [&values](const QString &key) { return values.value(key).toString().trimmed(); };
     Landlord landlord{text(u"name"_s), text(u"street"_s), text(u"postalCode"_s), text(u"city"_s),
                       text(u"phone"_s), text(u"fax"_s), text(u"email"_s), text(u"bank"_s),
-                      {}, text(u"bic"_s)};
+                      {}, text(u"bic"_s), {}};
+    landlord.letter.classic = values.value(u"classic"_s).toBool();
+    landlord.letter.qrCode = values.value(u"qrCode"_s).toBool();
+    landlord.letter.explanation = values.value(u"explanation"_s).toBool();
+    bool ok = false;
+    landlord.letter.paymentDays = text(u"paymentDays"_s).toInt(&ok);
+    if (!ok || landlord.letter.paymentDays < 1 || landlord.letter.paymentDays > 90) {
+        setError(u"Das Zahlungsziel muss zwischen 1 und 90 Tagen liegen."_s);
+        return std::nullopt;
+    }
     if (const QString iban = text(u"iban"_s); !iban.isEmpty()) {
         const auto parsed = Format::parseIban(iban);
         if (!parsed) {
             setError(u"Die IBAN stimmt nicht. Vermutlich ist eine Ziffer falsch oder fehlt."_s);
-            return {};
+            return std::nullopt;
         }
         landlord.iban = *parsed;
     }
-    if (!m_repository.save(landlord)) {
+    return landlord;
+}
+
+QString LandlordModel::save(const QVariantMap &values)
+{
+    const auto landlord = parse(values);
+    if (!landlord)
+        return {};
+    if (!m_repository.save(*landlord)) {
         setError(m_repository.errorString());
         return {};
     }
     setError({});
     return u"1"_s;
+}
+
+QUrl LandlordModel::preview(const QVariantMap &values)
+{
+    const auto landlord = parse(values);
+    if (!landlord)
+        return {};
+    const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                             .filePath(u"Muster einer Abrechnung.pdf"_s);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || !Letter::sample(*landlord).writePdf(&file)
+        || !file.commit()) {
+        setError(u"Das Muster konnte nicht gespeichert werden. Falls es noch geöffnet ist, bitte "
+                 "zuerst schließen."_s);
+        return {};
+    }
+    setError({});
+    return QUrl::fromLocalFile(path);
 }
 
 LetterExporter::LetterExporter(Database &database, const BillingModel &billing,

@@ -11,7 +11,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-Mit `--data-dir <Ordner>` startet das Programm mit eigenen Testdaten, ohne die echten Daten anzufassen.
+Mit `--data-dir <Ordner>` startet das Programm mit eigenen Testdaten, ohne die echten Daten anzufassen. Auch Sicherungen und PDFs landen dann in diesem Ordner.
 
 ## Aufbau
 
@@ -20,6 +20,7 @@ Mit `--data-dir <Ordner>` startet das Programm mit eigenen Testdaten, ohne die e
 | `src/core` | Datenbank und Rechenlogik, ohne Oberfläche |
 | `src/app` | Programmstart und Verbindung zur Oberfläche |
 | `src/app/qml` | Oberfläche; Farben und Maße in `Theme.qml` |
+| `third_party` | Fremder Code: QR-Code-Generator von Project Nayuki (MIT-Lizenz) |
 | `tests` | Automatische Tests |
 | `installer` | Vorlage für den Windows-Installer |
 
