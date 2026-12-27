@@ -36,6 +36,29 @@ QString period(const Tenancy &tenancy)
                        : u"seit %1"_s.arg(start);
 }
 
+QString personsText(int persons)
+{
+    return persons == 1 ? u"1 Person"_s : u"%1 Personen"_s.arg(persons);
+}
+
+// Personenzahl heute, vor dem Einzug und nach dem Auszug die nächstliegende.
+std::optional<int> currentPersons(const Tenancy &tenancy)
+{
+    std::optional<int> persons = tenancy.persons;
+    for (const PersonChange &change : tenancy.changes) {
+        if (change.from <= QDate::currentDate())
+            persons = change.persons;
+    }
+    return persons;
+}
+
+std::optional<int> parsePersons(const QString &text)
+{
+    bool ok = false;
+    const int persons = text.toInt(&ok);
+    return ok && persons >= 0 && persons <= 99 ? std::optional(persons) : std::nullopt;
+}
+
 } // namespace
 
 // --- Häuser ---
@@ -115,17 +138,19 @@ QString HouseModel::removeText(const QString &id) const
     const House *house = findById(m_houses, id);
     if (!house)
         return {};
-    if (house->apartmentCount == 0)
+    QStringList lost;
+    if (house->apartmentCount > 0)
+        lost << (house->apartmentCount == 1 ? u"1 Wohnung"_s
+                                            : u"allen %1 Wohnungen"_s.arg(house->apartmentCount));
+    if (house->tenancyCount > 0)
+        lost << u"allen eingetragenen Mietern"_s;
+    if (house->statementCount > 0)
+        lost << u"allen Abrechnungen"_s;
+    if (lost.isEmpty())
         return u"„%1“ wird endgültig gelöscht."_s.arg(house->name);
-    if (house->tenancyCount == 0)
-        return u"„%1“ wird endgültig gelöscht, zusammen mit %2."_s.arg(
-            house->name,
-            house->apartmentCount == 1 ? u"1 Wohnung"_s
-                                       : u"allen %1 Wohnungen"_s.arg(house->apartmentCount));
-    return u"„%1“ wird endgültig gelöscht, zusammen mit %2 und allen eingetragenen Mietern."_s.arg(
-        house->name,
-        house->apartmentCount == 1 ? u"1 Wohnung"_s
-                                   : u"allen %1 Wohnungen"_s.arg(house->apartmentCount));
+    const QString last = lost.takeLast();
+    const QString list = lost.isEmpty() ? last : lost.join(u", "_s) + u" und "_s + last;
+    return u"„%1“ wird endgültig gelöscht, zusammen mit %2."_s.arg(house->name, list);
 }
 
 bool HouseModel::remove(const QString &id)
@@ -208,7 +233,8 @@ QString ApartmentModel::removeText(const QString &id)
         return {};
     return apartment->tenancyCount == 0
         ? u"„%1“ wird endgültig gelöscht."_s.arg(apartment->name)
-        : u"„%1“ wird endgültig gelöscht, zusammen mit allen eingetragenen Mietern."_s.arg(
+        : u"„%1“ wird endgültig gelöscht, zusammen mit allen eingetragenen Mietern "
+           "und ihren Angaben in den Abrechnungen."_s.arg(
               apartment->name);
 }
 
@@ -259,8 +285,21 @@ QVariantMap TenancyModel::values(const QString &id) const
     const Tenancy *tenancy = findById(m_tenancies, id);
     if (!tenancy)
         return {};
+    QVariantList changes;
+    for (const PersonChange &change : tenancy->changes)
+        changes.append(QVariantMap{{u"from"_s, Format::date(change.from)},
+                                   {u"persons"_s, QString::number(change.persons)}});
+    QString summary = period(*tenancy);
+    if (const auto persons = currentPersons(*tenancy))
+        summary += u"  ·  "_s + personsText(*persons);
     return {{u"id"_s, tenancy->id},
             {u"tenant"_s, tenancy->tenant},
+            {u"summary"_s, summary},
+            {u"persons"_s, tenancy->persons ? QString::number(*tenancy->persons) : QString()},
+            {u"changes"_s, changes},
+            {u"salutation"_s, tenancy->salutation},
+            {u"street"_s, tenancy->street},
+            {u"town"_s, tenancy->town},
             {u"start"_s, Format::date(tenancy->start)},
             {u"end"_s, tenancy->end ? Format::date(*tenancy->end) : QString()}};
 }
@@ -271,6 +310,9 @@ QString TenancyModel::save(const QVariantMap &values)
     tenancy.id = values.value(u"id"_s).toString();
     tenancy.apartmentId = m_apartmentId;
     tenancy.tenant = values.value(u"tenant"_s).toString();
+    tenancy.salutation = values.value(u"salutation"_s).toString();
+    tenancy.street = values.value(u"street"_s).toString();
+    tenancy.town = values.value(u"town"_s).toString();
 
     const QString start = values.value(u"start"_s).toString().trimmed();
     if (!start.isEmpty()) {
@@ -289,6 +331,30 @@ QString TenancyModel::save(const QVariantMap &values)
             return {};
         }
     }
+    const QString persons = values.value(u"persons"_s).toString().trimmed();
+    if (!persons.isEmpty()) {
+        tenancy.persons = parsePersons(persons);
+        if (!tenancy.persons) {
+            setError(u"Die Personenzahl beim Einzug ist ungültig. Beispiel: 2"_s);
+            return {};
+        }
+    }
+    const QVariantList changes = values.value(u"changes"_s).toList();
+    for (const QVariant &entry : changes) {
+        const QVariantMap map = entry.toMap();
+        const QString from = map.value(u"from"_s).toString().trimmed();
+        const QString count = map.value(u"persons"_s).toString().trimmed();
+        if (from.isEmpty() && count.isEmpty())
+            continue; // leere Zeile
+        const auto date = Format::parseDate(from);
+        const auto number = parsePersons(count);
+        if (!date || !number) {
+            setError(u"Bitte bei jeder Änderung der Personenzahl Datum und Anzahl eingeben. "
+                     "Beispiel: ab 01.06.2025, 3 Personen"_s);
+            return {};
+        }
+        tenancy.changes.append({*date, *number});
+    }
     if (!m_repository.save(tenancy)) {
         setError(m_repository.errorString());
         return {};
@@ -302,8 +368,9 @@ QString TenancyModel::removeText(const QString &id) const
     const Tenancy *tenancy = findById(m_tenancies, id);
     if (!tenancy)
         return {};
-    return u"Der Eintrag „%1“ (%2) wird endgültig gelöscht. Bei einem Auszug bitte nicht "
-           "löschen, sondern das Auszugsdatum eintragen."_s
+    return u"Der Eintrag „%1“ (%2) wird endgültig gelöscht, zusammen mit seinen Angaben in "
+           "den Abrechnungen. Bei einem Auszug bitte nicht löschen, sondern das Auszugsdatum "
+           "eintragen."_s
         .arg(tenancy->tenant, period(*tenancy));
 }
 

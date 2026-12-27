@@ -1,14 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Überschrift und Plus, verbunden durch eine Linie.
+// Überschrift und ein Knopf, meist das Plus, verbunden durch eine Linie.
 RowLayout {
     id: root
 
     property string title
-    property string newText
+    property string symbol: "plus"
+    property string actionText // leer, wenn es hier nichts zu tun gibt
 
-    signal newRequested()
+    signal actionRequested()
 
     spacing: Theme.spacing
 
@@ -26,10 +27,11 @@ RowLayout {
     }
 
     IconButton {
-        objectName: "newButton"
-        symbol: "plus"
-        text: root.newText
+        objectName: "sectionButton"
+        visible: root.actionText.length > 0
+        symbol: root.symbol
+        text: root.actionText
         primary: true
-        onClicked: root.newRequested()
+        onClicked: root.actionRequested()
     }
 }

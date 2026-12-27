@@ -1,0 +1,225 @@
+#include "Billing.h"
+
+#include <algorithm>
+
+namespace {
+
+// amount × share / total, kaufmännisch gerundet. Alle Werte sind nicht negativ.
+qint64 portion(qint64 amount, qint64 share, qint64 total)
+{
+    return (amount * share + total / 2) / total;
+}
+
+// Teilt den Zeitraum dort, wo sich die Personenzahl ändert.
+QList<Billing::PersonSpan> personSpans(const Tenancy &tenancy, const QDate &from, const QDate &to)
+{
+    if (!tenancy.persons)
+        return {};
+    QList<Billing::PersonSpan> spans;
+    int persons = *tenancy.persons;
+    QDate begin = from;
+    const auto add = [&](const QDate &next) { // next ist der erste Tag danach
+        const int days = static_cast<int>(begin.daysTo(next));
+        if (days <= 0)
+            return;
+        if (!spans.isEmpty() && spans.constLast().persons == persons)
+            spans.last().days += days;
+        else
+            spans.append({persons, days});
+        begin = next;
+    };
+    for (const PersonChange &change : tenancy.changes) {
+        if (change.from > to)
+            break;
+        add(change.from);
+        persons = change.persons;
+    }
+    add(to.addDays(1));
+    return spans;
+}
+
+qint64 personDays(const Billing::Share &share)
+{
+    qint64 sum = 0;
+    for (const Billing::PersonSpan &span : share.spans)
+        sum += qint64(span.persons) * span.days;
+    return sum;
+}
+
+// Ein Text für alle Lücken, damit man sie in einem Durchgang schließen kann.
+QString missingText(const QString &what, const QStringList &names)
+{
+    return names.isEmpty() ? QString() : what + QStringLiteral(": ") + names.join(QStringLiteral(", "));
+}
+
+} // namespace
+
+QString Billing::keyText(CostKey key)
+{
+    switch (key) {
+    case CostKey::Unit:
+        return QStringLiteral("Wohneinheit");
+    case CostKey::Area:
+        return QStringLiteral("Wohnfläche");
+    case CostKey::Persons:
+        return QStringLiteral("Personen × Tage");
+    case CostKey::Water:
+        return QStringLiteral("Wasserzähler");
+    case CostKey::Heating:
+        return QStringLiteral("Messdienst");
+    }
+    Q_UNREACHABLE_RETURN({});
+}
+
+bool Billing::inYear(const Tenancy &tenancy, int year)
+{
+    return tenancy.start <= QDate(year, 12, 31)
+        && (!tenancy.end || *tenancy.end >= QDate(year, 1, 1));
+}
+
+Billing::Result Billing::calculate(const Statement &statement, const QList<Apartment> &apartments,
+                                   const QList<Tenancy> &tenancies)
+{
+    Result result;
+    result.from = QDate(statement.year, 1, 1);
+    result.to = QDate(statement.year, 12, 31);
+    result.days = result.from.daysInYear();
+
+    // Gesamtmengen. Fehlt dafür eine Angabe, lässt sich der Posten für niemanden berechnen.
+    // Leer stehende Wohnungen zählen bei Einheiten und Fläche mit, bei Personen nicht.
+    qint64 totalArea = 0;
+    QStringList withoutArea;
+    for (const Apartment &apartment : apartments) {
+        if (apartment.areaCenti)
+            totalArea += *apartment.areaCenti;
+        else
+            withoutArea.append(apartment.name);
+    }
+
+    qint64 allPersonDays = 0;
+    qint64 heatingSum = 0;
+    qint64 waterSum = 0;
+    QStringList withoutPersons;
+    QStringList withoutWater;
+    QStringList withoutPrepaid;
+    QHash<QString, qint64> areas;
+    for (const Apartment &apartment : apartments) {
+        areas.insert(apartment.id, apartment.areaCenti.value_or(0));
+        QList<Tenancy> here;
+        std::copy_if(tenancies.begin(), tenancies.end(), std::back_inserter(here),
+                     [&](const Tenancy &tenancy) {
+                         return tenancy.apartmentId == apartment.id
+                             && inYear(tenancy, statement.year);
+                     });
+        std::sort(here.begin(), here.end(),
+                  [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
+        for (const Tenancy &tenancy : std::as_const(here)) {
+            Share share;
+            share.tenancy = tenancy;
+            share.apartmentName = apartment.name;
+            share.from = std::max(tenancy.start, result.from);
+            share.to = std::min(tenancy.end.value_or(result.to), result.to);
+            share.days = static_cast<int>(share.from.daysTo(share.to)) + 1;
+            const TenantValues values = statement.tenants.value(tenancy.id);
+            share.spans = personSpans(tenancy, share.from, share.to);
+            allPersonDays += personDays(share);
+            if (!tenancy.persons)
+                withoutPersons.append(tenancy.tenant);
+            share.operatingPrepaidCents = values.operatingPrepaidCents;
+            share.heatingPrepaidCents = values.heatingPrepaidCents;
+            if (!share.operatingPrepaidCents || !share.heatingPrepaidCents)
+                withoutPrepaid.append(tenancy.tenant);
+            heatingSum += values.heatingCents.value_or(0);
+            waterSum += values.waterMilli.value_or(0);
+            if (!values.waterMilli)
+                withoutWater.append(tenancy.tenant);
+            result.shares.append(share);
+        }
+    }
+
+    const QString areaMissing = missingText(QStringLiteral("Wohnfläche fehlt"), withoutArea);
+    const QString personsMissing = missingText(QStringLiteral("Personenzahl fehlt"),
+                                               withoutPersons);
+    const QString waterMissing = missingText(QStringLiteral("Wasserverbrauch fehlt"), withoutWater);
+
+    const auto addProblem = [&result](const QString &problem) {
+        if (!problem.isEmpty() && !result.problems.contains(problem))
+            result.problems.append(problem);
+    };
+
+    for (const Cost &cost : statement.costs) {
+        result.totalCents += cost.amountCents.value_or(0);
+        if (!cost.amountCents)
+            addProblem(QStringLiteral("Betrag fehlt: %1").arg(cost.name));
+
+        for (Share &share : result.shares) {
+            const TenantValues values = statement.tenants.value(share.tenancy.id);
+            Line line;
+            line.cost = cost;
+            if (!cost.amountCents) {
+                line.missing = QStringLiteral("Betrag fehlt");
+            } else {
+                const qint64 amount = *cost.amountCents;
+                switch (cost.key) {
+                case CostKey::Unit:
+                    line.share = 1;
+                    line.total = apartments.size();
+                    line.amountCents = portion(amount, share.days, line.total * result.days);
+                    break;
+                case CostKey::Area:
+                    line.missing = areaMissing;
+                    line.share = areas.value(share.tenancy.apartmentId);
+                    line.total = totalArea;
+                    if (line.missing.isEmpty())
+                        line.amountCents = portion(amount, line.share * share.days,
+                                                   line.total * result.days);
+                    break;
+                case CostKey::Persons:
+                    line.missing = personsMissing;
+                    line.share = personDays(share);
+                    line.total = allPersonDays;
+                    if (line.missing.isEmpty() && allPersonDays == 0)
+                        line.missing = QStringLiteral("Personenzahl ist überall 0");
+                    if (line.missing.isEmpty())
+                        line.amountCents = portion(amount, line.share, line.total);
+                    break;
+                case CostKey::Water:
+                    // Der Preis je m³ ergibt sich aus dem Verbrauch aller Mieter zusammen.
+                    line.missing = waterMissing;
+                    if (line.missing.isEmpty() && waterSum == 0)
+                        line.missing = QStringLiteral("Wasserverbrauch ist überall 0");
+                    line.share = values.waterMilli.value_or(0);
+                    line.total = waterSum;
+                    if (line.missing.isEmpty())
+                        line.amountCents = portion(amount, line.share, line.total);
+                    break;
+                case CostKey::Heating:
+                    if (!values.heatingCents)
+                        line.missing = QStringLiteral("Heizkosten fehlen: %1")
+                                           .arg(share.tenancy.tenant);
+                    line.share = values.heatingCents.value_or(0);
+                    line.total = amount;
+                    line.amountCents = line.share;
+                    break;
+                }
+                addProblem(line.missing);
+            }
+            if (line.missing.isEmpty())
+                share.sumCents += line.amountCents;
+            else
+                share.complete = false;
+            share.lines.append(line);
+        }
+
+        // Tippfehler fallen am ehesten auf, wenn mehr verteilt würde, als da ist.
+        if (cost.key == CostKey::Heating && cost.amountCents && heatingSum > *cost.amountCents)
+            addProblem(QStringLiteral("Die Heizkosten der Mieter sind zusammen höher als der "
+                                      "Gesamtbetrag: %1").arg(cost.name));
+    }
+
+    addProblem(missingText(QStringLiteral("Vorauszahlung fehlt"), withoutPrepaid));
+
+    for (const Share &share : std::as_const(result.shares))
+        result.distributedCents += share.sumCents;
+    return result;
+}

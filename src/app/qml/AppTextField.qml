@@ -7,6 +7,7 @@ Column {
 
     property string label
     property string hint
+    property string description: label // für Bildschirmleser, falls label leer ist
     property alias text: input.text
     property alias input: input
 
@@ -16,6 +17,7 @@ Column {
     spacing: 8
 
     Row {
+        visible: root.label.length > 0
         spacing: 10
 
         Text {
@@ -47,7 +49,7 @@ Column {
         selectionColor: Theme.textMuted
         selectedTextColor: Theme.background
         selectByMouse: true
-        Accessible.name: root.label
+        Accessible.name: root.description
         Accessible.description: root.hint
         onAccepted: root.accepted()
         onTextEdited: root.edited()

@@ -18,6 +18,7 @@ struct House
     // Nur beim Lesen gefüllt.
     int apartmentCount = 0;
     int tenancyCount = 0;
+    int statementCount = 0;
 };
 
 // Einzige Stelle, an der Häuser aus der Datenbank gelesen oder geschrieben werden.
@@ -32,7 +33,7 @@ public:
     // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
     bool save(House &house);
 
-    // Löscht auch alle Wohnungen und Mietverhältnisse des Hauses.
+    // Löscht auch alle Wohnungen, Mietverhältnisse und Abrechnungen des Hauses.
     bool remove(const QString &id);
 
     QString errorString() const { return m_error; }

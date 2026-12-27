@@ -7,15 +7,17 @@ Item {
     id: root
 
     required property var model
-    property string symbol
-    property string title
-    property string subtitle
+    property alias symbol: header.symbol
+    property alias title: header.title
+    property alias subtitle: header.subtitle
+    property alias parentTitle: header.parentTitle
+    property alias editable: header.editable
     property string listTitle
     property string emptyText
-    property string newText
+    property string newText // leer, wenn sich hier nichts anlegen lässt
 
-    property string parentTitle // Name der Ebene darüber, leer auf der obersten
-    property bool editable: true // Bearbeiten und Löschen im Kopf
+    // Weitere Abschnitte über der Liste.
+    default property alias sections: sectionColumn.data
 
     signal newRequested()
     signal opened(string itemId)
@@ -29,103 +31,32 @@ Item {
         height: root.height
         spacing: 24
 
-        Rectangle {
+        PageHeader {
+            id: header
             Layout.fillWidth: true
-            Layout.preferredHeight: 108
-            color: Theme.surface
-
-            // Gegenstück zum Klick auf eine Zeile: führt eine Ebene nach oben.
-            IconButton {
-                id: upButton
-                objectName: "upButton"
-                visible: root.parentTitle.length > 0
-                width: visible ? 64 : 0
-                height: parent.height
-                symbol: "up"
-                text: "Zu „" + root.parentTitle + "“"
-                onClicked: root.upRequested()
-
-                Rectangle {
-                    anchors.right: parent.right
-                    width: 1
-                    height: parent.height
-                    color: Theme.background
-                }
-            }
-
-            Icon {
-                id: icon
-                anchors.left: upButton.right
-                anchors.leftMargin: 28
-                anchors.verticalCenter: parent.verticalCenter
-                name: root.symbol
-                size: 44
-            }
-
-            Column {
-                anchors.left: icon.right
-                anchors.leftMargin: 24
-                anchors.right: actions.left
-                anchors.rightMargin: 24
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
-
-                Text {
-                    width: parent.width
-                    text: root.title
-                    textFormat: Text.PlainText
-                    color: Theme.text
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    width: parent.width
-                    visible: text.length > 0
-                    text: root.subtitle
-                    textFormat: Text.PlainText
-                    color: Theme.textMuted
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontNormal
-                }
-            }
-
-            Row {
-                id: actions
-                visible: root.editable
-                anchors.right: parent.right
-                anchors.rightMargin: 24
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
-
-                IconButton {
-                    objectName: "editButton"
-                    symbol: "edit"
-                    text: "„" + root.title + "“ bearbeiten"
-                    onClicked: root.editRequested()
-                }
-
-                IconButton {
-                    objectName: "removeButton"
-                    symbol: "remove"
-                    text: "„" + root.title + "“ löschen"
-                    onClicked: root.removeRequested()
-                }
-            }
+            onUpRequested: root.upRequested()
+            onEditRequested: root.editRequested()
+            onRemoveRequested: root.removeRequested()
         }
 
-        ColumnLayout {
+        ScrollPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 48
-            spacing: 20
+
+            ColumnLayout {
+                id: sectionColumn
+                Layout.fillWidth: true
+                Layout.bottomMargin: 12
+                visible: children.length > 0
+                spacing: 20
+            }
 
             SectionHeader {
                 Layout.fillWidth: true
                 title: root.listTitle
-                newText: root.newText
-                onNewRequested: root.newRequested()
+                actionText: root.newText
+                onActionRequested: root.newRequested()
             }
 
             ErrorNote {
@@ -144,7 +75,6 @@ Item {
 
             ItemList {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
                 model: root.model
                 onOpened: itemId => root.opened(itemId)
                 onMenuRequested: (itemId, source, position) =>

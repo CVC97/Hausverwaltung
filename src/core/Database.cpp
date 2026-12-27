@@ -37,6 +37,83 @@ const QList<QStringList> &migrations()
                            " end_date TEXT)"),
             QStringLiteral("CREATE INDEX tenancy_apartment ON tenancy(apartment_id)"),
         },
+        {
+            // Beträge in Cent, Verbrauch in Tausendstel-Kubikmetern. NULL = noch nicht eingetragen.
+            QStringLiteral("CREATE TABLE statement ("
+                           " id TEXT PRIMARY KEY NOT NULL,"
+                           " house_id TEXT NOT NULL REFERENCES house(id) ON DELETE CASCADE,"
+                           " year INTEGER NOT NULL,"
+                           " water_milli INTEGER,"
+                           " UNIQUE (house_id, year))"),
+            QStringLiteral("CREATE TABLE cost ("
+                           " statement_id TEXT NOT NULL REFERENCES statement(id) ON DELETE CASCADE,"
+                           " position INTEGER NOT NULL,"
+                           " name TEXT NOT NULL,"
+                           " cost_key TEXT NOT NULL,"
+                           " amount_cents INTEGER,"
+                           " PRIMARY KEY (statement_id, position))"),
+            QStringLiteral("CREATE TABLE tenant_values ("
+                           " statement_id TEXT NOT NULL REFERENCES statement(id) ON DELETE CASCADE,"
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " persons INTEGER,"
+                           " heating_cents INTEGER,"
+                           " water_milli INTEGER,"
+                           " PRIMARY KEY (statement_id, tenancy_id))"),
+            QStringLiteral("CREATE INDEX tenant_values_tenancy ON tenant_values(tenancy_id)"),
+        },
+        {
+            // Die Personenzahl gehört zum Mieter und gilt ab einem Tag, nicht für ein ganzes Jahr.
+            // tenancy.persons gilt ab dem Einzug, NULL = noch nicht eingetragen.
+            QStringLiteral("ALTER TABLE tenancy ADD COLUMN persons INTEGER"),
+            QStringLiteral("CREATE TABLE person_change ("
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " from_date TEXT NOT NULL,"
+                           " persons INTEGER NOT NULL,"
+                           " PRIMARY KEY (tenancy_id, from_date))"),
+            // Bisherige Jahreswerte: der älteste gilt ab Einzug, jeder abweichende ab Neujahr.
+            QStringLiteral("UPDATE tenancy SET persons = (SELECT v.persons FROM tenant_values v"
+                           " JOIN statement s ON s.id = v.statement_id"
+                           " WHERE v.tenancy_id = tenancy.id AND v.persons IS NOT NULL"
+                           " ORDER BY s.year LIMIT 1)"),
+            QStringLiteral("INSERT INTO person_change (tenancy_id, from_date, persons)"
+                           " SELECT v.tenancy_id, s.year || '-01-01', v.persons"
+                           " FROM tenant_values v JOIN statement s ON s.id = v.statement_id"
+                           " WHERE v.persons <> (SELECT w.persons FROM tenant_values w"
+                           "  JOIN statement r ON r.id = w.statement_id"
+                           "  WHERE w.tenancy_id = v.tenancy_id AND w.persons IS NOT NULL"
+                           "  AND r.year < s.year ORDER BY r.year DESC LIMIT 1)"),
+            QStringLiteral("ALTER TABLE tenant_values DROP COLUMN persons"),
+        },
+        {
+            // Vorauszahlungen des ganzen Jahres in Cent. NULL = noch nicht eingetragen.
+            QStringLiteral("ALTER TABLE tenant_values ADD COLUMN operating_prepaid_cents INTEGER"),
+            QStringLiteral("ALTER TABLE tenant_values ADD COLUMN heating_prepaid_cents INTEGER"),
+        },
+        {
+            // Für den Brief: Anrede („Herr“, „Frau“, „Familie“ oder leer) und Postanschrift,
+            // falls sie von der des Hauses abweicht.
+            QStringLiteral("ALTER TABLE tenancy ADD COLUMN salutation TEXT NOT NULL DEFAULT ''"),
+            QStringLiteral("ALTER TABLE tenancy ADD COLUMN street TEXT NOT NULL DEFAULT ''"),
+            QStringLiteral("ALTER TABLE tenancy ADD COLUMN town TEXT NOT NULL DEFAULT ''"),
+            // Höchstens eine Zeile: ein Vermieter für alle Häuser.
+            QStringLiteral("CREATE TABLE landlord ("
+                           " id INTEGER PRIMARY KEY CHECK (id = 1),"
+                           " name TEXT NOT NULL, street TEXT NOT NULL, postal_code TEXT NOT NULL,"
+                           " city TEXT NOT NULL, phone TEXT NOT NULL, fax TEXT NOT NULL,"
+                           " email TEXT NOT NULL, bank TEXT NOT NULL, iban TEXT NOT NULL,"
+                           " bic TEXT NOT NULL)"),
+        },
+        {
+            // Wasser ist der eine Posten, der im Formular einen eigenen Abschnitt hat. Der
+            // Verbrauch des Hauses ergibt sich aus dem der Mieter und wird nicht mehr gespeichert.
+            QStringLiteral("ALTER TABLE cost ADD COLUMN is_water INTEGER NOT NULL DEFAULT 0"),
+            QStringLiteral("UPDATE cost SET is_water = 1"
+                           " WHERE name LIKE 'wasser%' AND cost_key IN ('water', 'persons')"
+                           " AND position = (SELECT min(c.position) FROM cost c"
+                           "  WHERE c.statement_id = cost.statement_id AND c.name LIKE 'wasser%'"
+                           "  AND c.cost_key IN ('water', 'persons'))"),
+            QStringLiteral("ALTER TABLE statement DROP COLUMN water_milli"),
+        },
     };
     return list;
 }

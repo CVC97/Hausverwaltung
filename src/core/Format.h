@@ -19,6 +19,21 @@ QString date(const QDate &date);
 std::optional<int> parseArea(const QString &text);
 QString area(int centi); // „72,50“
 
+// „1.234,56“, „1234.5“ oder „1234 €“ ergibt Cent.
+std::optional<qint64> parseMoney(const QString &text);
+QString money(qint64 cents); // „1.234,56“
+
+// „2,2“ oder „397 m³“ ergibt Tausendstel-Kubikmeter. Ein Punkt wird abgelehnt, weil „1.234“
+// sowohl 1234 als auch 1,234 heißen könnte.
+std::optional<qint64> parseVolume(const QString &text);
+QString volume(qint64 milli); // „2,2“
+
+QString number(qint64 value); // „4.015“
+
+// Prüft die Prüfziffer. Ergebnis ohne Leerzeichen und in Großbuchstaben.
+std::optional<QString> parseIban(const QString &text);
+QString iban(const QString &iban); // in Vierergruppen
+
 // Vergleich für Listen: ohne Groß-/Kleinschreibung, „Wohnung 2“ vor „Wohnung 10“.
 bool naturalLess(const QString &a, const QString &b);
 

@@ -1,6 +1,8 @@
 #include "Database.h"
+#include "LetterModels.h"
 #include "Models.h"
 #include "NavigationModel.h"
+#include "StatementModels.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -72,6 +74,15 @@ int main(int argc, char *argv[])
     HouseModel houses(database);
     ApartmentModel apartments(database);
     TenancyModel tenancies(database);
+    StatementModel statements(database);
+    BillingModel billing(database);
+    LandlordModel landlord(database);
+    // Mit eigenem Datenordner bleiben auch die PDFs dort, statt bei den echten zu landen.
+    const QDir documents(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    LetterExporter letters(database, billing,
+                           parser.isSet(dataDirOption)
+                               ? dataDir.filePath(u"Abrechnungen"_s)
+                               : documents.filePath(u"Nebenkostenabrechnungen"_s));
     NavigationModel navigation(database);
     QString startupError;
     if (!dataDir.mkpath(u"."_s))
@@ -88,6 +99,10 @@ int main(int argc, char *argv[])
         {u"houses"_s, QVariant::fromValue(&houses)},
         {u"apartments"_s, QVariant::fromValue(&apartments)},
         {u"tenancies"_s, QVariant::fromValue(&tenancies)},
+        {u"statements"_s, QVariant::fromValue(&statements)},
+        {u"billing"_s, QVariant::fromValue(&billing)},
+        {u"landlord"_s, QVariant::fromValue(&landlord)},
+        {u"letters"_s, QVariant::fromValue(&letters)},
         {u"navigation"_s, QVariant::fromValue(&navigation)},
         {u"startupError"_s, startupError},
         {u"settingsFile"_s, QUrl::fromLocalFile(dataDir.filePath(u"einstellungen.ini"_s))},

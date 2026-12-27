@@ -6,11 +6,11 @@ import QtQuick.Templates as T
 Row {
     id: root
 
-    // Liste von { text, houseId, apartmentId }.
+    // Liste von { text, place }; place fehlt bei einem Formular.
     property var path: []
 
-    signal opened(string houseId, string apartmentId)
-    signal menuRequested(string houseId, string apartmentId, Item source, point position)
+    signal opened(var place)
+    signal menuRequested(var place, Item source, point position)
 
     spacing: 12
 
@@ -48,11 +48,10 @@ Row {
                 Keys.onReturnPressed: click()
                 Keys.onEnterPressed: click()
                 T.ContextMenu.onRequested: position => {
-                    if (crumb.modelData.houseId.length > 0)
-                        root.menuRequested(crumb.modelData.houseId, crumb.modelData.apartmentId,
-                                           link, position)
+                    if (crumb.modelData.place?.houseId)
+                        root.menuRequested(crumb.modelData.place, link, position)
                 }
-                onClicked: root.opened(crumb.modelData.houseId, crumb.modelData.apartmentId)
+                onClicked: root.opened(crumb.modelData.place)
 
                 contentItem: Text {
                     id: label

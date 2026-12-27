@@ -5,6 +5,10 @@ qt_add_library(core STATIC
     HouseRepository.h HouseRepository.cpp
     ApartmentRepository.h ApartmentRepository.cpp
     TenancyRepository.h TenancyRepository.cpp
+    LandlordRepository.h LandlordRepository.cpp
+    Statement.h
+    StatementRepository.h StatementRepository.cpp
+    Billing.h Billing.cpp
 )
 target_include_directories(core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(core PUBLIC Qt6::Core Qt6::Sql)

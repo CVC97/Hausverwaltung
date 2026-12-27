@@ -1,18 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Templates as T
 
-// Rahmen für alle Formulare: Überschrift, Felder, Fehlermeldung und Knöpfe.
-// Die Felder werden als Kinder angegeben, collect() liefert ihre Werte.
-Flickable {
+// Rahmen für alle Formulare: Überschrift und Felder, darunter abgetrennt Fehlermeldung und
+// Knöpfe. Die Felder werden als Kinder angegeben, collect() liefert ihre Werte.
+Item {
     id: root
 
     required property var model
     property string itemId
     property string title
-    property bool removable: false
     property bool dirty: false // es gibt Eingaben, die noch nicht gespeichert sind
     property var collect: () => ({})
+    property alias maximumWidth: scroll.maximumWidth
 
     default property alias fields: fieldColumn.data
 
@@ -21,7 +20,6 @@ Flickable {
 
     signal saved(string savedId)
     signal cancelled()
-    signal removeRequested()
 
     function edited() {
         dirty = true
@@ -36,47 +34,46 @@ Flickable {
             saved(id)
     }
 
-    contentWidth: width
-    contentHeight: column.implicitHeight
-    boundsBehavior: Flickable.StopAtBounds
-    clip: true
-
     Component.onCompleted: model.clearError()
 
-    T.ScrollBar.vertical: AppScrollBar {}
+    ScrollPage {
+        id: scroll
 
-    ColumnLayout {
-        id: column
-
-        width: Math.min(root.width, Theme.formWidth)
+        // Bei kurzen Formularen folgen die Knöpfe direkt auf die Felder, bei langen bleiben
+        // sie unten stehen und nur die Felder scrollen.
+        width: root.width
+        height: Math.min(Math.ceil(contentHeight), root.height - footer.height)
+        maximumWidth: Theme.formWidth
+        bottomPadding: 36
         spacing: 24
 
-        RowLayout {
+        Text {
             Layout.fillWidth: true
-            spacing: Theme.spacing
-
-            Text {
-                Layout.fillWidth: true
-                text: root.title
-                color: Theme.text
-                elide: Text.ElideRight
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
-            }
-
-            IconButton {
-                objectName: "removeButton"
-                visible: root.removable
-                symbol: "remove"
-                text: "Löschen"
-                onClicked: root.removeRequested()
-            }
+            text: root.title
+            color: Theme.text
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontTitle
+            font.weight: Font.DemiBold
         }
 
         ColumnLayout {
             id: fieldColumn
             Layout.fillWidth: true
             spacing: 24
+        }
+    }
+
+    ColumnLayout {
+        id: footer
+
+        anchors.top: scroll.bottom
+        width: scroll.columnWidth
+        spacing: 24
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: Theme.border
         }
 
         ErrorNote {
@@ -87,7 +84,6 @@ Flickable {
         // Gleich breit und zusammen so breit wie die Felder darüber.
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 8
             spacing: Theme.spacing
             uniformCellSizes: true
 

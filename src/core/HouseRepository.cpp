@@ -16,7 +16,8 @@ std::optional<QList<House>> HouseRepository::all()
             "SELECT h.id, h.name, h.street, h.postal_code, h.city,"
             " (SELECT count(*) FROM apartment a WHERE a.house_id = h.id),"
             " (SELECT count(*) FROM tenancy t JOIN apartment a ON a.id = t.apartment_id"
-            "  WHERE a.house_id = h.id)"
+            "  WHERE a.house_id = h.id),"
+            " (SELECT count(*) FROM statement s WHERE s.house_id = h.id)"
             " FROM house h ORDER BY h.id"))) {
         m_error = query.lastError().text();
         return std::nullopt;
@@ -26,7 +27,7 @@ std::optional<QList<House>> HouseRepository::all()
         houses.append({query.value(0).toString(), query.value(1).toString(),
                        query.value(2).toString(), query.value(3).toString(),
                        query.value(4).toString(), query.value(5).toInt(),
-                       query.value(6).toInt()});
+                       query.value(6).toInt(), query.value(7).toInt()});
     }
     std::stable_sort(houses.begin(), houses.end(), [](const House &a, const House &b) {
         return Format::naturalLess(a.name, b.name);

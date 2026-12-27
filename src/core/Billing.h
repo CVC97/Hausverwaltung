@@ -1,0 +1,77 @@
+#pragma once
+
+#include "ApartmentRepository.h"
+#include "Statement.h"
+#include "TenancyRepository.h"
+
+#include <QStringList>
+
+// Verteilt die Kosten eines Hauses auf seine Mieter.
+//
+// Jeder Anteil wird kaufmännisch auf Cent gerundet, damit Mieter ihn nachrechnen können.
+// Was nicht auf Mieter entfällt (Leerstand, Rundung), bleibt beim Vermieter.
+namespace Billing {
+
+struct Line
+{
+    Cost cost;
+    // Anteil des Mieters und Gesamtmenge in der Einheit des Schlüssels: Wohnungen,
+    // Hundertstel-m², Personentage, Tausendstel-m³ oder Cent. Nur gültig, wenn missing leer ist.
+    // Bei Wohneinheit und Wohnfläche kommt der Anteil der Tage noch hinzu.
+    qint64 share = 0;
+    qint64 total = 0;
+    qint64 amountCents = 0;
+    QString missing; // welche Angabe zur Berechnung fehlt
+};
+
+// Zeitraum innerhalb des Jahres, in dem sich die Personenzahl nicht ändert.
+struct PersonSpan
+{
+    int persons = 0;
+    int days = 0;
+};
+
+struct Share
+{
+    Tenancy tenancy;
+    QString apartmentName;
+    QDate from; // Zeitraum des Mieters innerhalb des Jahres
+    QDate to;
+    int days = 0;
+    QList<PersonSpan> spans; // leer, wenn die Personenzahl fehlt
+    QList<Line> lines;
+    qint64 sumCents = 0; // ohne Posten, bei denen etwas fehlt
+    bool complete = true;    // ob alle Posten berechnet sind
+    std::optional<qint64> operatingPrepaidCents;
+    std::optional<qint64> heatingPrepaidCents;
+
+    // Positiv: Nachzahlung, negativ: Guthaben. Leer, solange dafür noch etwas fehlt.
+    std::optional<qint64> balanceCents() const
+    {
+        if (!complete || !operatingPrepaidCents || !heatingPrepaidCents)
+            return std::nullopt;
+        return sumCents - *operatingPrepaidCents - *heatingPrepaidCents;
+    }
+};
+
+struct Result
+{
+    QDate from;
+    QDate to;
+    int days = 0;
+    QList<Share> shares; // nach Wohnung, dann nach Einzug
+    qint64 totalCents = 0;
+    qint64 distributedCents = 0;
+    QStringList problems; // fehlende oder widersprüchliche Angaben, ohne Wiederholungen
+};
+
+// Bezeichnung des Verteilungsschlüssels für Oberfläche und Brief.
+QString keyText(CostKey key);
+
+// Ob das Mietverhältnis in dem Jahr mindestens einen Tag besteht.
+bool inYear(const Tenancy &tenancy, int year);
+
+Result calculate(const Statement &statement, const QList<Apartment> &apartments,
+                 const QList<Tenancy> &tenancies);
+
+} // namespace Billing

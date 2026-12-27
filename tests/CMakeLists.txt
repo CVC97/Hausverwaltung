@@ -11,6 +11,15 @@ target_include_directories(tst_navigation PRIVATE "${PROJECT_SOURCE_DIR}/src/app
 target_link_libraries(tst_navigation PRIVATE core Qt6::Test)
 add_test(NAME navigation COMMAND tst_navigation)
 
+qt_add_executable(tst_letter
+    tst_letter.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/Letter.h"
+    "${PROJECT_SOURCE_DIR}/src/app/Letter.cpp"
+)
+target_include_directories(tst_letter PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_link_libraries(tst_letter PRIVATE core Qt6::Gui Qt6::Test)
+add_test(NAME letter COMMAND tst_letter)
+
 # Startet das echte Programm mit leerem Datenordner und prüft, ob die Oberfläche lädt.
 add_test(NAME app_starts
     COMMAND nebenkosten
@@ -19,6 +28,7 @@ add_test(NAME app_starts
 )
 set_tests_properties(app_starts PROPERTIES TIMEOUT 60)
 if(UNIX AND NOT APPLE)
+    set_tests_properties(letter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(app_starts PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

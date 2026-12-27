@@ -1,0 +1,79 @@
+#pragma once
+
+#include "Billing.h"
+#include "ListModel.h"
+#include "StatementRepository.h"
+
+#include <QVariantList>
+#include <QVariantMap>
+
+// Abrechnungen eines Hauses, eine je Jahr. Aufbau wie die Modelle in Models.h.
+class StatementModel : public ListModel
+{
+    Q_OBJECT
+
+public:
+    explicit StatementModel(Database &database, QObject *parent = nullptr);
+
+    Q_INVOKABLE bool load(const QString &houseId);
+
+    // Liste von { id, text } für die Jahre, das neueste zuerst. Mit tenancyId nur die Jahre,
+    // in denen der Mieter hier gewohnt hat.
+    Q_INVOKABLE QVariantList years(const QString &tenancyId = {});
+
+    // values enthält year, costs als Liste von { name, key, amount, isWater } und tenants
+    // als { <ID des Mieters>: { heating, water,
+    // operatingPrepaid, heatingPrepaid } }.
+    Q_INVOKABLE QVariantMap values(const QString &id);
+    // Vorschlag für eine neue Abrechnung: Posten und Schlüssel wie im letzten Jahr.
+    Q_INVOKABLE QVariantMap defaults();
+    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, tenant, place, persons }.
+    Q_INVOKABLE QVariantList tenants(const QString &year);
+    // Verteilungsschlüssel zur Auswahl, als Liste von { value, text }.
+    Q_INVOKABLE QVariantList keys() const;
+
+    Q_INVOKABLE QString save(const QVariantMap &values);
+    Q_INVOKABLE QString removeText(const QString &id) const;
+    Q_INVOKABLE bool remove(const QString &id);
+
+private:
+    StatementRepository m_repository;
+    ApartmentRepository m_apartments;
+    TenancyRepository m_tenancies;
+    QString m_houseId;
+    QList<Statement> m_statements;
+};
+
+// Ergebnis einer Abrechnung: eine Zeile je Mieter, dazu die Einzelheiten für jeden.
+class BillingModel : public ListModel
+{
+    Q_OBJECT
+    Q_PROPERTY(QString summary READ summary NOTIFY summaryChanged)
+
+public:
+    explicit BillingModel(Database &database, QObject *parent = nullptr);
+
+    QString summary() const { return m_summary; }
+    QString houseId() const { return m_houseId; }
+    const Billing::Result &result() const { return m_result; }
+    const Billing::Share *share(const QString &tenancyId) const; // nullptr, wenn es sie nicht gibt
+
+    Q_INVOKABLE bool load(const QString &statementId);
+    Q_INVOKABLE QString apartmentOf(const QString &tenancyId) const;
+    // Leer, wenn der Mieter in dem Jahr nicht hier gewohnt hat, sonst { period, lines, sum,
+    // complete, operatingPrepaid, heatingPrepaid, balanceTitle, balance }.
+    // complete heißt: Posten und Vorauszahlungen sind vollständig.
+    // lines ist eine Liste von { name, basis, amount, total }.
+    Q_INVOKABLE QVariantMap ofTenancy(const QString &tenancyId) const;
+
+signals:
+    void summaryChanged();
+
+private:
+    StatementRepository m_repository;
+    ApartmentRepository m_apartments;
+    TenancyRepository m_tenancies;
+    QString m_houseId;
+    Billing::Result m_result;
+    QString m_summary;
+};

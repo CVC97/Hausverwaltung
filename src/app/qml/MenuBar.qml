@@ -8,9 +8,11 @@ Rectangle {
 
     property bool canGoBack: false
     property bool canGoForward: false
+    property bool landlordEnabled: true
 
     signal backRequested()
     signal forwardRequested()
+    signal landlordRequested()
     signal themeToggled()
 
     implicitHeight: 68
@@ -72,6 +74,14 @@ Rectangle {
 
         Item {
             Layout.fillWidth: true
+        }
+
+        IconButton {
+            objectName: "landlordButton"
+            symbol: "letter"
+            text: "Angaben zum Vermieter"
+            enabled: root.landlordEnabled
+            onClicked: root.landlordRequested()
         }
 
         IconButton {

@@ -2,20 +2,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Templates as T
 
-// Liste anklickbarer Zeilen für jedes Modell vom Typ ListModel.
+// Liste anklickbarer Zeilen für jedes Modell vom Typ ListModel. Sie ist so hoch wie ihr
+// Inhalt; gescrollt wird die ganze Seite.
 ListView {
     id: root
 
     signal opened(string itemId)
     signal menuRequested(string itemId, Item source, point position)
 
-    readonly property bool scrollable: contentHeight > height
-
-    clip: true
+    implicitHeight: contentHeight
+    interactive: false
     spacing: 12
-    boundsBehavior: Flickable.StopAtBounds
-
-    T.ScrollBar.vertical: AppScrollBar {}
 
     delegate: T.AbstractButton {
         id: row
@@ -27,14 +24,13 @@ ListView {
         required property string detail
 
         objectName: "row" + index
-        width: root.width - (root.scrollable ? 24 : 0)
+        width: root.width
         height: 84
         hoverEnabled: true
         text: title
         Accessible.description: subtitle
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
-        onActiveFocusChanged: if (activeFocus) root.positionViewAtIndex(index, ListView.Contain)
         T.ContextMenu.onRequested: position => root.menuRequested(itemId, row, position)
         onClicked: root.opened(itemId)
 

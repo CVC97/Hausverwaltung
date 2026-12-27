@@ -1,0 +1,46 @@
+#pragma once
+
+#include <QHash>
+#include <QList>
+#include <QString>
+
+#include <optional>
+
+// Verteilungsschlüssel: wonach ein Posten auf die Mieter verteilt wird.
+enum class CostKey {
+    Unit,    // Wohneinheit, tagesgenau
+    Area,    // Wohnfläche, tagesgenau
+    Persons, // Personen × Tage
+    Water,   // Kaltwasserzähler
+    Heating, // fertiger Betrag je Mieter vom Messdienst
+};
+
+struct Cost
+{
+    QString name;
+    CostKey key = CostKey::Unit;
+    std::optional<qint64> amountCents; // leer, solange die Rechnung noch fehlt
+    // Der Wasserposten, höchstens einer je Abrechnung. Je nach Haus wird er nach Personen
+    // oder nach Wasserzählern verteilt.
+    bool isWater = false;
+};
+
+// Angaben zu einem Mieter, die nur für ein Jahr gelten.
+struct TenantValues
+{
+    std::optional<qint64> heatingCents = {}; // aus der Einzelabrechnung des Messdienstes
+    std::optional<qint64> waterMilli = {};   // Verbrauch in Tausendstel-Kubikmetern
+    // Vorauszahlungen für das ganze Jahr; 0, wenn es keine gab.
+    std::optional<qint64> operatingPrepaidCents = {};
+    std::optional<qint64> heatingPrepaidCents = {};
+};
+
+// Abrechnung eines Hauses für ein Kalenderjahr.
+struct Statement
+{
+    QString id; // UUID, wird beim Anlegen vergeben
+    QString houseId;
+    int year = 0;
+    QList<Cost> costs;
+    QHash<QString, TenantValues> tenants; // Schlüssel: ID des Mietverhältnisses
+};

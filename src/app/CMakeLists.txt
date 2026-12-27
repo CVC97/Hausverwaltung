@@ -2,6 +2,9 @@ qt_add_executable(nebenkosten
     main.cpp
     ListModel.h ListModel.cpp
     Models.h Models.cpp
+    StatementModels.h StatementModels.cpp
+    Letter.h Letter.cpp
+    LetterModels.h LetterModels.cpp
     NavigationModel.h NavigationModel.cpp
 )
 
@@ -12,8 +15,10 @@ set(qml_files
     qml/Main.qml
     qml/Theme.qml
     qml/AppButton.qml
+    qml/AppComboBox.qml
     qml/AppScrollBar.qml
     qml/AppTextField.qml
+    qml/BillingRow.qml
     qml/Breadcrumbs.qml
     qml/ConfirmDialog.qml
     qml/ContextMenu.qml
@@ -24,14 +29,21 @@ set(qml_files
     qml/Logo.qml
     qml/MenuBar.qml
     qml/NavigationItem.qml
+    qml/PageHeader.qml
+    qml/ScrollPage.qml
     qml/SectionHeader.qml
     qml/Sidebar.qml
     qml/ItemList.qml
     qml/FormPage.qml
+    qml/FormSection.qml
     qml/ListPage.qml
     qml/HouseForm.qml
+    qml/LandlordForm.qml
     qml/ApartmentForm.qml
     qml/TenancyForm.qml
+    qml/TenancyPage.qml
+    qml/StatementForm.qml
+    qml/YearBar.qml
 )
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)
