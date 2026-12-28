@@ -28,10 +28,10 @@ QString area(int centi); // „72,50“
 std::optional<qint64> parseMoney(const QString &text);
 QString money(qint64 cents); // „1.234,56“
 
-// „2,2“ oder „397 m³“ ergibt Tausendstel-Kubikmeter. Ein Punkt wird abgelehnt, weil „1.234“
+// „8,5“ oder „412 m³“ ergibt Tausendstel-Kubikmeter. Ein Punkt wird abgelehnt, weil „1.234“
 // sowohl 1234 als auch 1,234 heißen könnte.
 std::optional<qint64> parseVolume(const QString &text);
-QString volume(qint64 milli); // „2,2“
+QString volume(qint64 milli); // „8,5“
 
 QString number(qint64 value); // „4.015“
 

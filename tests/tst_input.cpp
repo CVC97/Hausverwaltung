@@ -79,7 +79,7 @@ private slots:
         add(R::Money, "1.234,56", "<<<<<<<<", "", "");
         add(R::Area, "", "72,505", "72,50", "72,50");
         add(R::Area, "", "72.5", "72.5", "72,50");
-        add(R::Volume, "", "2.2", "2,2", "2,2");
+        add(R::Volume, "", "8.5", "8,5", "8,5");
         add(R::Volume, "", "2,2345", "2,234", "2,234");
     }
 
@@ -113,7 +113,7 @@ private slots:
         };
         QCOMPARE(paste(InputRule::Money, u"1.234,56 €"_s), u"1.234,56"_s);
         QCOMPARE(paste(InputRule::Area, u" 72,5 m²"_s), u"72,5"_s);
-        QCOMPARE(paste(InputRule::Volume, u"397 m³"_s), u"397"_s);
+        QCOMPARE(paste(InputRule::Volume, u"412 m³"_s), u"412"_s);
         QCOMPARE(paste(InputRule::Volume, u"1.234"_s), QString()); // mehrdeutig
         QCOMPARE(paste(InputRule::Money, u"-5,00"_s), QString()); // nie zu 5,00 machen
         QCOMPARE(paste(InputRule::Date, u" 1.4.2024 "_s), u"1.4.2024"_s);

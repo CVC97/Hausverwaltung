@@ -240,17 +240,17 @@ private slots:
             QVERIFY2(!Format::parseMoney(bad), qPrintable(bad));
         for (const qint64 cents : {0LL, 5LL, 123456LL, 100000000LL})
             QCOMPARE(Format::parseMoney(Format::money(cents)), std::optional(cents));
-        QCOMPARE(Format::money(580404), u"5.804,04"_s);
+        QCOMPARE(Format::money(640275), u"6.402,75"_s);
     }
 
     void parseVolume()
     {
-        QCOMPARE(Format::parseVolume(u"2,2"_s), std::optional<qint64>(2200));
-        QCOMPARE(Format::parseVolume(u"397 m³"_s), std::optional<qint64>(397000));
+        QCOMPARE(Format::parseVolume(u"8,5"_s), std::optional<qint64>(8500));
+        QCOMPARE(Format::parseVolume(u"412 m³"_s), std::optional<qint64>(412000));
         for (const QString &bad : {u""_s, u"1.234"_s, u"1,2345"_s, u"-1"_s})
             QVERIFY2(!Format::parseVolume(bad), qPrintable(bad));
-        QCOMPARE(Format::volume(2200), u"2,2"_s);
-        QCOMPARE(Format::volume(397000), u"397"_s);
+        QCOMPARE(Format::volume(8500), u"8,5"_s);
+        QCOMPARE(Format::volume(412000), u"412"_s);
         QCOMPARE(Format::volume(45), u"0,045"_s);
     }
 
@@ -312,8 +312,8 @@ private slots:
         Statement statement;
         statement.houseId = HouseRepository(*m_db).all()->at(0).id;
         statement.year = 2025;
-        statement.costs = {{u"Wasser"_s, CostKey::Water, 96356, true}, {u"Müll"_s, CostKey::Persons, {}}};
-        statement.tenants.insert(tenancy, {20991, {}, 16000, 0});
+        statement.costs = {{u"Wasser"_s, CostKey::Water, 105300, true}, {u"Müll"_s, CostKey::Persons, {}}};
+        statement.tenants.insert(tenancy, {27350, {}, 19500, 0});
         QVERIFY2(repository.save(statement), qPrintable(repository.errorString()));
 
         const auto stored = repository.find(statement.id);
@@ -322,12 +322,12 @@ private slots:
         QVERIFY(stored->costs.at(0).isWater);
         QVERIFY(!stored->costs.at(1).isWater);
         QCOMPARE(stored->costs.size(), 2);
-        QCOMPARE(stored->costs.at(0).amountCents, std::optional<qint64>(96356));
+        QCOMPARE(stored->costs.at(0).amountCents, std::optional<qint64>(105300));
         QVERIFY(stored->costs.at(1).key == CostKey::Persons);
         QVERIFY(!stored->costs.at(1).amountCents);
-        QCOMPARE(stored->tenants.value(tenancy).heatingCents, std::optional<qint64>(20991));
+        QCOMPARE(stored->tenants.value(tenancy).heatingCents, std::optional<qint64>(27350));
         QVERIFY(!stored->tenants.value(tenancy).waterMilli);
-        QCOMPARE(stored->tenants.value(tenancy).operatingPrepaidCents, std::optional<qint64>(16000));
+        QCOMPARE(stored->tenants.value(tenancy).operatingPrepaidCents, std::optional<qint64>(19500));
         QCOMPARE(stored->tenants.value(tenancy).heatingPrepaidCents, std::optional<qint64>(0));
 
         // Ein Jahr gibt es pro Haus nur einmal, Ändern bleibt möglich.

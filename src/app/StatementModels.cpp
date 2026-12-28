@@ -69,7 +69,7 @@ QList<Cost> usualCosts()
             {u"Versicherung Brand"_s, CostKey::Area, {}}};
 }
 
-// Erklärt, wie der Anteil zustande kommt, z. B. „80,00 von 600,00 m², 59 von 365 Tagen“.
+// Erklärt, wie der Anteil zustande kommt, z. B. „60,00 von 640,00 m², 90 von 365 Tagen“.
 QString basisText(const Billing::Line &line, const Billing::Share &share, int allDays)
 {
     const QString daysText = u", %1 von %2 Tagen"_s.arg(share.days).arg(allDays);
@@ -319,13 +319,13 @@ QString StatementModel::save(const QVariantMap &values)
         if (!heating.isEmpty()) {
             result.heatingCents = Format::parseMoney(heating);
             if (!result.heatingCents)
-                return fail(u"Die Heizkosten von „%1“ sind ungültig. Beispiel: 209,91"_s
+                return fail(u"Die Heizkosten von „%1“ sind ungültig. Beispiel: 273,50"_s
                                 .arg(name));
         }
         if (!consumption.isEmpty()) {
             result.waterMilli = Format::parseVolume(consumption);
             if (!result.waterMilli)
-                return fail(u"Der Wasserverbrauch von „%1“ ist ungültig. Beispiel: 2,2"_s
+                return fail(u"Der Wasserverbrauch von „%1“ ist ungültig. Beispiel: 8,5"_s
                                 .arg(name));
         }
         const QString operatingPrepaid = entry.value(u"operatingPrepaid"_s).toString().trimmed();

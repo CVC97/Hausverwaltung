@@ -123,7 +123,7 @@ std::array<QString, 8> cells(const Billing::Line &line, const Billing::Share &sh
             euro(*line.cost.amountCents), euro(line.amountCents)};
 }
 
-// Rechenweg in Worten, z. B. „80,00 von 600,00 m² × 59/365 Tage“.
+// Rechenweg in Worten, z. B. „60,00 von 640,00 m² × 90/365 Tage“.
 QString basis(const Billing::Line &line, const Billing::Share &share, int allDays)
 {
     const QString days = share.days == allDays
@@ -346,7 +346,7 @@ void drawExplanation(Page &page, const Letter &letter)
     }
     page.ensure(20);
     page.paragraph(u"Wohnen Sie nicht das ganze Jahr hier, zählen bei Wohnfläche und Wohneinheit "
-                   u"nur Ihre Tage, zum Beispiel 59 von 365."_s, 0);
+                   u"nur Ihre Tage, zum Beispiel 90 von 365."_s, 0);
 }
 
 // Eine Tabelle über alles, wie im früheren Programm.
