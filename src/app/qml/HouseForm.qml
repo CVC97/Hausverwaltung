@@ -9,7 +9,8 @@ FormPage {
         name: nameField.text,
         street: streetField.text,
         postalCode: postalCodeField.text,
-        city: cityField.text
+        city: cityField.text,
+        number: numberField.text
     })
 
     AppTextField {
@@ -52,5 +53,17 @@ FormPage {
             onEdited: form.edited()
             onAccepted: form.save()
         }
+    }
+
+    AppTextField {
+        id: numberField
+        objectName: "numberField"
+        Layout.fillWidth: true
+        label: "Nummer"
+        kind: InputRule.Number
+        hint: "bestimmt die Reihenfolge, ist nicht die Hausnummer"
+        text: form.itemId.length > 0 ? form.initial.number ?? "" : form.model.nextNumber()
+        onEdited: form.edited()
+        onAccepted: form.save()
     }
 }

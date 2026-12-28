@@ -27,6 +27,7 @@ QVariantMap sumMap(const Income::Sum &sum)
 QVariantMap lineMap(const Income::Line &line)
 {
     QStringList details;
+    details << u"Nr. %1"_s.arg(line.apartment.number);
     if (line.apartment.areaCenti)
         details << Format::area(*line.apartment.areaCenti) + u" m²"_s;
     if (const auto price = line.centsPerSquareMeter())

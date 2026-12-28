@@ -4,7 +4,7 @@
 #include <QList>
 
 // Gemeinsame Grundlage aller Listen der Oberfläche: Jede Zeile hat Titel, Untertitel
-// und einen kurzen Zusatz am rechten Rand.
+// und einen kurzen Zusatz am rechten Rand, Wohnungen auch eine Nummer.
 class ListModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -12,7 +12,7 @@ class ListModel : public QAbstractListModel
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
 
 public:
-    enum Role { ItemIdRole = Qt::UserRole + 1, TitleRole, SubtitleRole, DetailRole };
+    enum Role { ItemIdRole = Qt::UserRole + 1, TitleRole, SubtitleRole, DetailRole, NumberRole };
 
     struct Row
     {
@@ -20,6 +20,7 @@ public:
         QString title;
         QString subtitle;
         QString detail;
+        QString number = {}; // steht vor dem Titel, meist leer
     };
 
     using QAbstractListModel::QAbstractListModel;
@@ -32,11 +33,15 @@ public:
     QString errorMessage() const { return m_errorMessage; }
     Q_INVOKABLE void clearError() { setError({}); }
 
+    // Verschiebt eine Zeile nur in der Anzeige, z. B. während des Ziehens.
+    Q_INVOKABLE void move(int from, int to);
+
 signals:
     void countChanged();
     void errorMessageChanged();
 
 protected:
+    const QList<Row> &rows() const { return m_rows; }
     void setRows(const QList<Row> &rows);
     void setError(const QString &message);
 

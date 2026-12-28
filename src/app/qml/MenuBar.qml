@@ -14,6 +14,10 @@ Rectangle {
     property bool landlordEnabled: true
     property bool dataAttention: false // Hinweis zur Datensicherung
 
+    // Abstand der Knöpfe zu den senkrechten Linien. Das Symbol steht damit so weit rechts wie
+    // der Inhalt darunter.
+    readonly property int separatorGap: Theme.margin - 12
+
     signal backRequested()
     signal forwardRequested()
     signal conflictsRequested()
@@ -32,7 +36,7 @@ Rectangle {
 
         Item {
             // So breit, dass die Knöpfe mit dem Inhalt neben der linken Leiste beginnen.
-            Layout.preferredWidth: Theme.sidebarWidth + Theme.margin - 12 - parent.spacing
+            Layout.preferredWidth: Theme.sidebarWidth + root.separatorGap - parent.spacing
             Layout.fillHeight: true
 
             Logo {
@@ -78,8 +82,13 @@ Rectangle {
             onClicked: root.forwardRequested()
         }
 
-        Item {
-            Layout.fillWidth: true
+        // Trennt das Blättern von den Funktionen des Programms.
+        Rectangle {
+            Layout.leftMargin: root.separatorGap - parent.spacing
+            Layout.rightMargin: root.separatorGap - parent.spacing
+            Layout.preferredWidth: 1
+            Layout.preferredHeight: 32
+            color: Theme.border
         }
 
         IconButton {
@@ -113,6 +122,14 @@ Rectangle {
         }
 
         IconButton {
+            objectName: "landlordButton"
+            symbol: "letter"
+            text: "Vermieter und Brief"
+            enabled: root.landlordEnabled
+            onClicked: root.landlordRequested()
+        }
+
+        IconButton {
             objectName: "dataButton"
             symbol: "disk"
             text: "Daten sichern und übertragen"
@@ -130,19 +147,8 @@ Rectangle {
             }
         }
 
-        IconButton {
-            objectName: "landlordButton"
-            symbol: "letter"
-            text: "Vermieter und Brief"
-            enabled: root.landlordEnabled
-            onClicked: root.landlordRequested()
-        }
-
-        // Trennt Funktionen des Programms von der Ansicht.
-        Rectangle {
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 32
-            color: Theme.border
+        Item {
+            Layout.fillWidth: true
         }
 
         IconButton {

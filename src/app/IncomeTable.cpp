@@ -21,9 +21,10 @@ struct Column
     const char16_t *title;
 };
 
-const std::array<Column, 9> columns{{
-    {44, Qt::AlignLeft, u"Wohnung"},
-    {63, Qt::AlignLeft, u"Nutzer"},
+const std::array<Column, 10> columns{{
+    {11, Qt::AlignRight, u"Nr."},
+    {41, Qt::AlignLeft, u"Wohnung"},
+    {55, Qt::AlignLeft, u"Nutzer"},
     {19, Qt::AlignRight, u"m²"},
     {24, Qt::AlignRight, u"Miete €"},
     {22, Qt::AlignRight, u"Garage €"},
@@ -43,28 +44,29 @@ QString moneyText(const std::optional<qint64> &cents)
 Cells cellsOf(const Income::Line &line)
 {
     Cells cells;
-    cells[0] = line.apartment.name;
-    cells[2] = line.apartment.areaCenti ? Format::area(*line.apartment.areaCenti) : QString();
+    cells[0] = QString::number(line.apartment.number);
+    cells[1] = line.apartment.name;
+    cells[3] = line.apartment.areaCenti ? Format::area(*line.apartment.areaCenti) : QString();
     if (!line.tenancy) {
-        cells[1] = u"nicht vermietet"_s;
+        cells[2] = u"nicht vermietet"_s;
         return cells;
     }
     const Payment &payment = line.payment;
-    cells[1] = line.tenancy->tenant + (line.nextText().isEmpty() ? QString() : u" *"_s);
-    cells[3] = moneyText(payment.rentCents);
-    cells[4] = moneyText(payment.garageCents);
-    cells[5] = moneyText(payment.ancillaryCents);
+    cells[2] = line.tenancy->tenant + (line.nextText().isEmpty() ? QString() : u" *"_s);
+    cells[4] = moneyText(payment.rentCents);
+    cells[5] = moneyText(payment.garageCents);
+    cells[6] = moneyText(payment.ancillaryCents);
     if (!payment.isEmpty()) {
-        cells[6] = Format::money(payment.totalCents() - payment.garageCents.value_or(0));
-        cells[7] = Format::money(payment.totalCents());
+        cells[7] = Format::money(payment.totalCents() - payment.garageCents.value_or(0));
+        cells[8] = Format::money(payment.totalCents());
     }
-    cells[8] = moneyText(line.centsPerSquareMeter());
+    cells[9] = moneyText(line.centsPerSquareMeter());
     return cells;
 }
 
 Cells cellsOf(const QString &title, const Income::Sum &sum)
 {
-    return {title, {}, {}, Format::money(sum.rentCents), Format::money(sum.garageCents),
+    return {QString(), title, {}, {}, Format::money(sum.rentCents), Format::money(sum.garageCents),
             Format::money(sum.ancillaryCents), Format::money(sum.rentCents + sum.ancillaryCents),
             Format::money(sum.totalCents()), {}};
 }
@@ -85,7 +87,7 @@ public:
         if (m_page.ensure(30))
             drawHead();
         Cells month = cellsOf(u"Summe im Monat"_s, result.monthSum);
-        month[2] = Format::area(result.areaCenti);
+        month[3] = Format::area(result.areaCenti);
         drawRow(month, true);
         drawRow(cellsOf(u"Ganzes Jahr %1"_s.arg(result.month.year()), result.yearSum), true);
         m_page.horizontal(left, right, m_page.y, thick);
@@ -145,7 +147,7 @@ private:
     {
         double height = 5;
         for (size_t i = 0; i < columns.size(); ++i) {
-            m_page.setFont(9, strong || i == 0 || i == 7);
+            m_page.setFont(9, strong || i == 1 || i == 8);
             height = std::max(height, m_page.height(columns[i].width - 3, cells[i]));
         }
         height += 1.6;
@@ -155,7 +157,7 @@ private:
         drawColumns(top, height);
         double x = left;
         for (size_t i = 0; i < columns.size(); ++i) {
-            m_page.setFont(9, strong || i == 0 || i == 7);
+            m_page.setFont(9, strong || i == 1 || i == 8);
             m_page.cell(x, top, columns[i].width, height, cells[i], columns[i].alignment);
             x += columns[i].width;
         }

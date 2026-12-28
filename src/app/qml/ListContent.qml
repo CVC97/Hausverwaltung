@@ -14,8 +14,12 @@ ScrollPage {
     property alias sections: sectionColumn.data
     property bool sectionsVisible: true
 
+    property alias sortable: list.sortable // nur mit einem NumberedModel
+
     signal newRequested()
     signal opened(string itemId)
+    signal reordered() // die neue Reihenfolge ist gespeichert
+    signal renumberRequested()
     signal menuRequested(string itemId, Item source, point position)
 
     ColumnLayout {
@@ -48,10 +52,38 @@ ScrollPage {
     }
 
     ItemList {
+        id: list
         Layout.fillWidth: true
         model: root.model
+        scroller: root
+        onReordered: {
+            root.model.saveOrder()
+            root.reordered()
+        }
         onOpened: itemId => root.opened(itemId)
         onMenuRequested: (itemId, source, position) =>
             root.menuRequested(itemId, source, position)
+    }
+
+    // Nur nach dem Verschieben: zurück zu den Nummern oder die Nummern anpassen.
+    ButtonRow {
+        visible: root.sortable && !root.model.sortedByNumber
+
+        AppButton {
+            objectName: "sortByNumber"
+            Layout.fillWidth: true
+            text: "Nach Nummer sortieren"
+            onClicked: {
+                root.model.sortByNumber()
+                root.reordered()
+            }
+        }
+
+        AppButton {
+            objectName: "renumber"
+            Layout.fillWidth: true
+            text: "Neu nummerieren"
+            onClicked: root.renumberRequested()
+        }
     }
 }

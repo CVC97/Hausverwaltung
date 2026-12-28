@@ -525,10 +525,10 @@ QString Letter::problem() const
     if (!balance)
         return u"Die Abrechnung ist noch unvollständig."_s;
     if (landlord.name.isEmpty() || landlord.street.isEmpty() || landlord.city.isEmpty())
-        return u"Bitte zuerst Name und Anschrift des Vermieters eintragen. Das geht oben rechts "
+        return u"Bitte zuerst Name und Anschrift des Vermieters eintragen. Das geht oben "
                u"über den Briefumschlag."_s;
     if (*balance > 0 && landlord.iban.isEmpty())
-        return u"Für die Nachzahlung fehlt die IBAN des Vermieters. Sie lässt sich oben rechts "
+        return u"Für die Nachzahlung fehlt die IBAN des Vermieters. Sie lässt sich oben "
                u"über den Briefumschlag eintragen."_s;
     if (share.tenancy.street.isEmpty() && (house.street.isEmpty() || house.city.isEmpty()))
         return u"Die Anschrift des Mieters fehlt. Bitte Straße und Ort beim Haus eintragen oder "

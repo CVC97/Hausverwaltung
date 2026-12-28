@@ -43,30 +43,9 @@ T.Button {
         }
     }
 
-    T.ToolTip {
-        id: tip
-
-        x: 0
-        y: control.height + 8
-        margins: 8
-        padding: 10
-        implicitWidth: implicitContentWidth + leftPadding + rightPadding
-        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+    Tip {
         visible: control.hovered || control.visualFocus
-        delay: 400
         text: control.text
-
-        contentItem: Text {
-            text: tip.text
-            textFormat: Text.PlainText
-            color: Theme.background
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontNormal
-        }
-
-        background: Rectangle {
-            color: Theme.text
-        }
     }
 
     HandCursor {}

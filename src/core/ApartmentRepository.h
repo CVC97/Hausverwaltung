@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Numbering.h"
+
 #include <QDate>
 #include <QList>
 #include <QString>
@@ -14,6 +16,7 @@ struct Apartment
     QString houseId;
     QString name;
     std::optional<int> areaCenti; // Wohnfläche in Hundertstel-Quadratmetern
+    int number = 0; // eindeutig im Haus; 0 beim Anlegen = die nächste freie
 
     // Nur beim Lesen gefüllt.
     int tenancyCount = 0;
@@ -26,7 +29,8 @@ class ApartmentRepository
 public:
     explicit ApartmentRepository(Database &database) : m_database(database) {}
 
-    // Nach Name sortiert. Der aktuelle Mieter bezieht sich auf den Stichtag.
+    // Nach Nummer sortiert oder so, wie es numbering() festgelegt hat. Alle Listen mit Wohnungen
+    // oder Mietern folgen dieser Reihenfolge. Der aktuelle Mieter bezieht sich auf den Stichtag.
     std::optional<QList<Apartment>> ofHouse(const QString &houseId, const QDate &today);
 
     // std::nullopt, wenn es die Wohnung nicht gibt oder die Datenbank einen Fehler meldet.
@@ -37,6 +41,9 @@ public:
 
     // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
     bool save(Apartment &apartment);
+
+    // Nummern und Reihenfolge der Wohnungen eines Hauses.
+    Numbering numbering(const QString &houseId);
 
     // Löscht auch alle Mietverhältnisse der Wohnung.
     bool remove(const QString &id);

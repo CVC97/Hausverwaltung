@@ -19,6 +19,7 @@ public:
         Month,  // „11.2026“, ebenso
         Year,   // vierstellig
         Count,  // ganze Zahl bis 99
+        Number, // Nummer einer Wohnung, ganze Zahl bis 9999
         Money,  // „1.234,56“
         Area,   // „72,50“
         Volume, // „2,2“

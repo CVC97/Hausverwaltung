@@ -15,6 +15,7 @@ Item {
     property alias listTitle: content.listTitle
     property alias emptyText: content.emptyText
     property alias newText: content.newText
+    property alias sortable: content.sortable
 
     // Weitere Abschnitte über der Liste.
     default property alias sections: content.sections
@@ -22,6 +23,8 @@ Item {
 
     signal newRequested()
     signal opened(string itemId)
+    signal reordered()
+    signal renumberRequested()
     signal menuRequested(string itemId, Item source, point position)
     signal upRequested()
     signal editRequested()
@@ -47,6 +50,8 @@ Item {
             Layout.leftMargin: 48
             onNewRequested: root.newRequested()
             onOpened: itemId => root.opened(itemId)
+            onReordered: root.reordered()
+            onRenumberRequested: root.renumberRequested()
             onMenuRequested: (itemId, source, position) =>
                 root.menuRequested(itemId, source, position)
         }

@@ -126,6 +126,7 @@ bool InputRule::accept(QString &input, int &pos) const
         break;
     case Year:
     case Count:
+    case Number:
         if (!typed)
             input = input.trimmed();
         break;
@@ -147,7 +148,8 @@ bool InputRule::accept(QString &input, int &pos) const
     pos = std::min(pos, static_cast<int>(input.size()));
 
     static const QString digits = u"[0-9]*"_s;
-    const QString allowed = m_kind == Year || m_kind == Count ? digits
+    const QString allowed = m_kind == Year || m_kind == Count || m_kind == Number
+        ? digits
         : m_kind == Date || m_kind == Month ? u"[0-9.]*"_s : m_kind == Volume ? u"[0-9,]*"_s : u"[0-9.,]*"_s;
     if (!matches(allowed, input))
         return false;
@@ -169,6 +171,8 @@ bool InputRule::accept(QString &input, int &pos) const
         return atEnd ? matches(u"|[12]|19[0-9]{0,2}|20[0-9]{0,2}"_s, input) : input.size() <= 4;
     case Count:
         return input.size() <= 2;
+    case Number:
+        return input.size() <= 4;
     case Money:
         return atEnd ? matches(u"[0-9]{0,7}|[0-9]{1,7}[.,][0-9]{0,2}"
                                u"|[0-9]{1,3}(?:\\.[0-9]{3})?\\.[0-9]{0,3}"
@@ -214,6 +218,7 @@ QString InputRule::normalized(const QString &text) const
             return Format::month(*date);
         break;
     case Count:
+    case Number:
         if (!value.isEmpty())
             return QString::number(value.toInt());
         break;
@@ -241,6 +246,7 @@ QString InputRule::problem(const QString &text) const
     switch (m_kind) {
     case Text:
     case Count:
+    case Number:
         return {};
     case Date:
         if (Format::parseDate(value))

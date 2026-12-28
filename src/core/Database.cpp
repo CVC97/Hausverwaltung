@@ -205,6 +205,34 @@ const QList<QStringList> &migrations()
             QStringLiteral("CREATE INDEX cleared_deviation_tenancy"
                            " ON cleared_deviation(tenancy_id)"),
         },
+        {
+            // Jede Wohnung hat eine Nummer, eindeutig im Haus. position ist NULL, solange die
+            // Nummern die Reihenfolge bestimmen, sonst der Platz in der eigenen Reihenfolge.
+            QStringLiteral("ALTER TABLE apartment ADD COLUMN number INTEGER NOT NULL DEFAULT 0"),
+            QStringLiteral("ALTER TABLE apartment ADD COLUMN position INTEGER"),
+            // Bisher war nach dem Namen sortiert: Zahlen am Anfang und am Ende zählen als Zahl.
+            QStringLiteral("UPDATE apartment SET number = n.number FROM ("
+                           " SELECT id, row_number() OVER (PARTITION BY house_id ORDER BY"
+                           "  name GLOB '[0-9]*' DESC, CAST(name AS INTEGER),"
+                           "  rtrim(name, '0123456789') COLLATE NOCASE,"
+                           "  CAST(substr(name, length(rtrim(name, '0123456789')) + 1) AS INTEGER),"
+                           "  id) AS number FROM apartment) AS n"
+                           " WHERE n.id = apartment.id"),
+            QStringLiteral("CREATE UNIQUE INDEX apartment_number ON apartment(house_id, number)"),
+        },
+        {
+            // Dasselbe für die Häuser.
+            QStringLiteral("ALTER TABLE house ADD COLUMN number INTEGER NOT NULL DEFAULT 0"),
+            QStringLiteral("ALTER TABLE house ADD COLUMN position INTEGER"),
+            QStringLiteral("UPDATE house SET number = n.number FROM ("
+                           " SELECT id, row_number() OVER (ORDER BY"
+                           "  name GLOB '[0-9]*' DESC, CAST(name AS INTEGER),"
+                           "  rtrim(name, '0123456789') COLLATE NOCASE,"
+                           "  CAST(substr(name, length(rtrim(name, '0123456789')) + 1) AS INTEGER),"
+                           "  id) AS number FROM house) AS n"
+                           " WHERE n.id = house.id"),
+            QStringLiteral("CREATE UNIQUE INDEX house_number ON house(number)"),
+        },
     };
     return list;
 }

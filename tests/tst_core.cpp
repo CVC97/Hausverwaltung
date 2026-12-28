@@ -48,9 +48,11 @@ private slots:
         const auto houses = HouseRepository(*m_db).all();
         QVERIFY(houses);
         QCOMPARE(houses->size(), 2);
-        QCOMPARE(houses->at(0).name, u"altbau"_s);
-        QCOMPARE(houses->at(1).name, u"Müllerstraße"_s);
-        QCOMPARE(houses->at(1).postalCode, u"01067"_s);
+        QCOMPARE(houses->at(0).name, u"Müllerstraße"_s);
+        QCOMPARE(houses->at(0).postalCode, u"01067"_s);
+        QCOMPARE(houses->at(0).number, 1);
+        QCOMPARE(houses->at(1).name, u"altbau"_s);
+        QCOMPARE(houses->at(1).number, 2);
     }
 
     void houseCanBeChanged()
@@ -65,6 +67,38 @@ private slots:
         QCOMPARE(houses->size(), 1);
         QCOMPARE(houses->at(0).id, id);
         QCOMPARE(houses->at(0).name, u"Neu"_s);
+    }
+
+    void housesFollowNumberOrOwnOrder()
+    {
+        HouseRepository repository(*m_db);
+        const auto order = [&] {
+            QStringList names;
+            const auto houses = *repository.all();
+            for (const House &house : houses)
+                names << u"%1 %2"_s.arg(QString::number(house.number), house.name);
+            return names.join(u", "_s);
+        };
+        House a{{}, u"A"_s, {}, {}, {}};
+        House b{{}, u"B"_s, {}, {}, {}, 5};
+        House c{{}, u"C"_s, {}, {}, {}, 2};
+        QVERIFY(repository.save(a) && repository.save(b) && repository.save(c));
+        QCOMPARE(order(), u"1 A, 2 C, 5 B"_s);
+        c.number = 5;
+        QVERIFY(!repository.save(c));
+        QCOMPARE(repository.errorString(), u"Die Nummer 5 hat schon das Haus „B“."_s);
+        c.number = 6;
+        QVERIFY(repository.save(c));
+        QVERIFY(repository.numbering().setOrder({c.id, a.id, b.id}));
+        QCOMPARE(order(), u"6 C, 1 A, 5 B"_s);
+        QCOMPARE(repository.numbering().next(), std::optional(7));
+        QVERIFY(repository.numbering().setOrder({}));
+        QCOMPARE(order(), u"1 A, 5 B, 6 C"_s);
+        QVERIFY(repository.numbering().setOrder({c.id, a.id, b.id}));
+        QVERIFY(repository.numbering().renumber());
+        QCOMPARE(order(), u"1 C, 2 A, 3 B"_s);
+        QVERIFY(repository.numbering().setOrder({}));
+        QCOMPARE(order(), u"1 C, 2 A, 3 B"_s);
     }
 
     void emptyNameIsRejected()
@@ -95,21 +129,112 @@ private slots:
         QCOMPARE(TenancyRepository(*m_db).ofApartment(keep)->size(), 1);
     }
 
-    void apartmentsAreSortedNaturally()
+    void apartmentsFollowNumberOrOwnOrder()
     {
-        const QString first = addApartment(u"Haus"_s, u"Wohnung 10"_s);
+        const QString first = addApartment(u"Haus"_s, u"EG"_s);
         QVERIFY(!first.isEmpty());
         ApartmentRepository repository(*m_db);
         const QString houseId = HouseRepository(*m_db).all()->at(0).id;
-        Apartment second{{}, houseId, u"Wohnung 2"_s, 7250};
+        const auto order = [&] {
+            QStringList names;
+            const auto apartments = *repository.ofHouse(houseId, {2024, 1, 1});
+            for (const Apartment &apartment : apartments)
+                names << u"%1 %2"_s.arg(QString::number(apartment.number), apartment.name);
+            return names.join(u", "_s);
+        };
+        Apartment second{{}, houseId, u"OG"_s, 7250, 12};
         QVERIFY(repository.save(second));
-        const auto apartments = repository.ofHouse(houseId, {2024, 1, 1});
-        QCOMPARE(apartments->size(), 2);
-        QCOMPARE(apartments->at(0).name, u"Wohnung 2"_s);
-        QCOMPARE(apartments->at(0).areaCenti, std::optional<int>(7250));
-        QCOMPARE(apartments->at(1).areaCenti, std::optional<int>());
+        Apartment third{{}, houseId, u"Büro"_s, {}};
+        QVERIFY(repository.save(third));
+        QCOMPARE(third.number, 13);
+        QCOMPARE(order(), u"1 EG, 12 OG, 13 Büro"_s);
         QCOMPARE(repository.find(second.id, {2024, 1, 1})->houseId, houseId);
+        QCOMPARE(repository.find(second.id, {2024, 1, 1})->areaCenti, std::optional<int>(7250));
         QVERIFY(!repository.find(u"fehlt"_s, {2024, 1, 1}));
+
+        // Eine Nummer gibt es im Haus nur einmal, in einem anderen Haus darf sie vorkommen.
+        third.number = 12;
+        QVERIFY(!repository.save(third));
+        QVERIFY(repository.errorString().contains(u"OG"_s));
+        third.number = 0;
+        QVERIFY(!repository.save(third));
+        third.number = 2;
+        QVERIFY(repository.save(third));
+        QCOMPARE(order(), u"1 EG, 2 Büro, 12 OG"_s);
+        const QString other = addApartment(u"Haus 2"_s, u"EG"_s);
+        QCOMPARE(repository.find(other, {2024, 1, 1})->number, 1);
+
+        // Verschieben ändert die Nummern nicht, Neues kommt ans Ende.
+        QVERIFY(repository.numbering(houseId).setOrder({second.id, first, third.id}));
+        QCOMPARE(order(), u"12 OG, 1 EG, 2 Büro"_s);
+        Apartment fourth{{}, houseId, u"DG"_s, {}, 5};
+        QVERIFY(repository.save(fourth));
+        QCOMPARE(order(), u"12 OG, 1 EG, 2 Büro, 5 DG"_s);
+        QVERIFY(!repository.numbering(houseId).setOrder({first, other}));
+        QCOMPARE(order(), u"12 OG, 1 EG, 2 Büro, 5 DG"_s);
+
+        // Wieder nach Nummern, auch wenn man von Hand dorthin zurückschiebt.
+        QVERIFY(repository.numbering(houseId).setOrder({first, third.id, fourth.id, second.id}));
+        fourth.number = 20;
+        QVERIFY(repository.save(fourth));
+        QCOMPARE(order(), u"1 EG, 2 Büro, 12 OG, 20 DG"_s);
+        QVERIFY(repository.numbering(houseId).setOrder({second.id, first, third.id, fourth.id}));
+        QVERIFY(repository.numbering(houseId).setOrder({}));
+        QCOMPARE(order(), u"1 EG, 2 Büro, 12 OG, 20 DG"_s);
+    }
+
+    void renumberingAffectsOneHouse()
+    {
+        const QString first = addApartment(u"Haus"_s, u"EG"_s);
+        const QString other = addApartment(u"Haus 2"_s, u"EG"_s);
+        ApartmentRepository repository(*m_db);
+        const QDate day(2024, 1, 1);
+        const QString houseId = repository.find(first, day)->houseId;
+        Apartment second{{}, houseId, u"OG"_s, {}, 15};
+        QVERIFY(repository.save(second));
+        Apartment changed = *repository.find(other, day);
+        changed.number = 7;
+        QVERIFY(repository.save(changed));
+        Numbering numbering = repository.numbering(houseId);
+        QVERIFY(numbering.setOrder({second.id, first}));
+        QVERIFY2(numbering.renumber(), qPrintable(numbering.errorString()));
+        QCOMPARE(repository.find(second.id, day)->number, 1);
+        QCOMPARE(repository.find(first, day)->number, 2);
+        QCOMPARE(repository.find(other, day)->number, 7);
+    }
+
+    // Version 10 kannte keine Nummern und sortierte nach dem Namen.
+    void olderVersionGetsNumbers()
+    {
+        QVERIFY(!addApartment(u"Haus"_s, u"Wohnung 10"_s).isEmpty());
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        {
+            QSqlQuery query(m_db->connection());
+            for (const QString &statement :
+                 {u"DROP INDEX house_number"_s, u"ALTER TABLE house DROP COLUMN number"_s,
+                  u"ALTER TABLE house DROP COLUMN position"_s,
+                  u"INSERT INTO house (id, name) VALUES ('z', 'Haus 10'), ('y', 'Haus 9')"_s,
+                  u"DROP INDEX apartment_number"_s, u"ALTER TABLE apartment DROP COLUMN number"_s,
+                  u"ALTER TABLE apartment DROP COLUMN position"_s,
+                  u"INSERT INTO apartment (id, house_id, name) VALUES ('a', '%1', 'Wohnung 2'),"
+                  u" ('b', '%1', '2. OG'), ('c', '%1', '1. OG rechts'), ('d', '%1', '1. OG links'),"
+                  u" ('e', '%1', 'EG'), ('f', '%1', 'EG')"_s.arg(house),
+                  u"PRAGMA user_version = 10"_s})
+                QVERIFY2(query.exec(statement), qPrintable(statement));
+        }
+        m_db = std::make_unique<Database>();
+        QVERIFY2(m_db->open(m_file), qPrintable(m_db->errorString()));
+        const auto houses = *HouseRepository(*m_db).all();
+        QCOMPARE(houses.size(), 3);
+        QCOMPARE(houses.at(1).name, u"Haus 9"_s);
+        QCOMPARE(houses.at(2).name, u"Haus 10"_s);
+        QCOMPARE(houses.at(2).number, 3);
+        QStringList names;
+        const auto apartments = *ApartmentRepository(*m_db).ofHouse(house, {2024, 1, 1});
+        for (const Apartment &apartment : apartments)
+            names << u"%1 %2"_s.arg(QString::number(apartment.number), apartment.name);
+        QCOMPARE(names, QStringList({u"1 1. OG links"_s, u"2 1. OG rechts"_s, u"3 2. OG"_s,
+                                     u"4 EG"_s, u"5 EG"_s, u"6 Wohnung 2"_s, u"7 Wohnung 10"_s}));
     }
 
     void currentTenantDependsOnDate()
@@ -837,7 +962,13 @@ private slots:
         const QString house = HouseRepository(*m_db).all()->at(0).id;
         {
             QSqlQuery query(m_db->connection());
-            QStringList statements{u"DROP TABLE cleared_reading"_s, u"DROP TABLE water_reading"_s,
+            QStringList statements{u"DROP INDEX house_number"_s,
+                                   u"ALTER TABLE house DROP COLUMN number"_s,
+                                   u"ALTER TABLE house DROP COLUMN position"_s,
+                                   u"DROP INDEX apartment_number"_s,
+                                   u"ALTER TABLE apartment DROP COLUMN number"_s,
+                                   u"ALTER TABLE apartment DROP COLUMN position"_s,
+                                   u"DROP TABLE cleared_reading"_s, u"DROP TABLE water_reading"_s,
                                    u"DROP TABLE water_meter"_s, u"DROP TABLE water_sheet"_s,
                                    u"DROP TABLE cleared_deviation"_s, u"DROP TABLE payment"_s,
                                    u"DROP TABLE person_change"_s,

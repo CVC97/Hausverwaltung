@@ -2,6 +2,7 @@
 
 #include "Database.h"
 #include "Format.h"
+#include "Numbering.h"
 #include "TenancyRepository.h"
 #include "WaterRepository.h"
 
@@ -30,13 +31,23 @@ std::optional<QList<Deviation>> DeviationRepository::all()
     QList<Deviation> result;
     if (!addStatements(result) || !addReadings(result))
         return std::nullopt;
-    std::stable_sort(result.begin(), result.end(), [](const Deviation &a, const Deviation &b) {
+    // Je Jahr in der Reihenfolge der Häuser und ihrer Wohnungen.
+    QSqlQuery query(m_database.connection());
+    if (!query.exec(QStringLiteral("SELECT a.id FROM apartment a JOIN house h ON h.id = a.house_id"
+                                   " ORDER BY %1, %2")
+                        .arg(Numbering::orderBy(QStringLiteral("h")),
+                             Numbering::orderBy(QStringLiteral("a"))))) {
+        m_error = query.lastError().text();
+        return std::nullopt;
+    }
+    QHash<QString, int> places;
+    while (query.next())
+        places.insert(query.value(0).toString(), static_cast<int>(places.size()));
+    std::stable_sort(result.begin(), result.end(), [&places](const Deviation &a, const Deviation &b) {
         if (a.year != b.year)
             return a.year > b.year;
-        if (a.houseName != b.houseName)
-            return Format::naturalLess(a.houseName, b.houseName);
-        if (a.apartmentName != b.apartmentName)
-            return Format::naturalLess(a.apartmentName, b.apartmentName);
+        if (a.apartmentId != b.apartmentId)
+            return places.value(a.apartmentId) < places.value(b.apartmentId);
         return Format::naturalLess(a.tenant, b.tenant);
     });
     return result;

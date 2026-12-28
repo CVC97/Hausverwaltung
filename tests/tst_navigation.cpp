@@ -43,8 +43,9 @@ private slots:
         QCOMPARE(titles(), u"A a1 a2 B"_s);
         QVERIFY(model.data(model.index(0), NavigationModel::ExpandedRole).toBool());
 
-        two.name = u"a0"_s; // wandert nach oben
+        two.name = u"a0"_s;
         QVERIFY(apartments.save(two));
+        QVERIFY(apartments.numbering(a.id).setOrder({two.id, one.id})); // wandert nach oben
         QVERIFY(model.load());
         QCOMPARE(titles(), u"A a0 a1 B"_s);
 

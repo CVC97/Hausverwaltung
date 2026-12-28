@@ -7,13 +7,45 @@
 
 #include <QVariantMap>
 
+// Liste, deren Zeilen eine Nummer haben und sich verschieben lassen.
+class NumberedModel : public ListModel
+{
+    Q_OBJECT
+    // Ob die Reihenfolge den Nummern entspricht, also nichts verschoben wurde.
+    Q_PROPERTY(bool sortedByNumber READ sortedByNumber NOTIFY orderChanged)
+
+public:
+    using ListModel::ListModel;
+
+    bool sortedByNumber() const { return m_sortedByNumber; }
+
+    Q_INVOKABLE QString nextNumber(); // Vorschlag für einen neuen Eintrag
+    // Speichert die Reihenfolge, die nach move() zu sehen ist.
+    Q_INVOKABLE bool saveOrder();
+    Q_INVOKABLE bool sortByNumber();
+    Q_INVOKABLE bool renumber(); // von 1 an in der jetzigen Reihenfolge
+
+signals:
+    void orderChanged();
+
+protected:
+    void setNumberedRows(const QList<Row> &rows);
+
+private:
+    virtual Numbering numbering() = 0;
+    virtual bool reload() = 0;
+    void updateOrder();
+
+    bool m_sortedByNumber = true;
+};
+
 // Alle drei Modelle sind für die Oberfläche gleich aufgebaut:
 //   values(id)       Werte für Anzeige und Formular, in deutscher Schreibweise
 //   save(values)     speichert; ohne "id" wird neu angelegt. Ergebnis: ID, leer bei einem Fehler
 //   removeText(id)   erklärt vor dem Löschen, was verloren geht
 //   remove(id)       löscht
 
-class HouseModel : public ListModel
+class HouseModel : public NumberedModel
 {
     Q_OBJECT
     // Kurzer Überblick über alle Häuser, leer solange es keins gibt.
@@ -34,13 +66,16 @@ signals:
     void summaryChanged();
 
 private:
+    Numbering numbering() override { return m_repository.numbering(); }
+    bool reload() override { return load(); }
+
     HouseRepository m_repository;
     ApartmentRepository m_apartments;
     QList<House> m_houses;
     QString m_summary;
 };
 
-class ApartmentModel : public ListModel
+class ApartmentModel : public NumberedModel
 {
     Q_OBJECT
 
@@ -55,6 +90,9 @@ public:
     Q_INVOKABLE bool remove(const QString &id);
 
 private:
+    Numbering numbering() override { return m_repository.numbering(m_houseId); }
+    bool reload() override { return load(m_houseId); }
+
     ApartmentRepository m_repository;
     QString m_houseId;
 };

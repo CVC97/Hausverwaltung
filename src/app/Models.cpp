@@ -76,10 +76,72 @@ std::optional<int> parsePersons(const QString &text)
 
 } // namespace
 
+// --- Nummern und Reihenfolge ---
+
+QString NumberedModel::nextNumber()
+{
+    const auto number = numbering().next();
+    return number ? QString::number(*number) : QString();
+}
+
+bool NumberedModel::saveOrder()
+{
+    QStringList ids;
+    for (const Row &row : rows())
+        ids.append(row.id);
+    Numbering numbers = numbering();
+    if (!numbers.setOrder(ids)) {
+        reload(); // zeigt wieder, was gespeichert ist
+        setError(numbers.errorString());
+        return false;
+    }
+    setError({});
+    updateOrder();
+    return true;
+}
+
+bool NumberedModel::sortByNumber()
+{
+    Numbering numbers = numbering();
+    if (!numbers.setOrder({})) {
+        setError(numbers.errorString());
+        return false;
+    }
+    return reload();
+}
+
+bool NumberedModel::renumber()
+{
+    Numbering numbers = numbering();
+    if (!numbers.renumber()) {
+        setError(numbers.errorString());
+        return false;
+    }
+    return reload();
+}
+
+void NumberedModel::setNumberedRows(const QList<Row> &rows)
+{
+    setRows(rows);
+    updateOrder();
+}
+
+void NumberedModel::updateOrder()
+{
+    const bool sorted = std::is_sorted(rows().begin(), rows().end(),
+                                       [](const Row &a, const Row &b) {
+                                           return a.number.toInt() < b.number.toInt();
+                                       });
+    if (sorted == m_sortedByNumber)
+        return;
+    m_sortedByNumber = sorted;
+    emit orderChanged();
+}
+
 // --- Häuser ---
 
 HouseModel::HouseModel(Database &database, QObject *parent)
-    : ListModel(parent)
+    : NumberedModel(parent)
     , m_repository(database)
     , m_apartments(database)
 {
@@ -102,10 +164,10 @@ bool HouseModel::load()
     int apartmentCount = 0;
     for (const House &house : std::as_const(m_houses)) {
         rows.append({house.id, house.name, address(house),
-                     apartmentCountText(house.apartmentCount)});
+                     apartmentCountText(house.apartmentCount), QString::number(house.number)});
         apartmentCount += house.apartmentCount;
     }
-    setRows(rows);
+    setNumberedRows(rows);
 
     QStringList summary;
     if (!m_houses.isEmpty())
@@ -125,6 +187,7 @@ QVariantMap HouseModel::values(const QString &id) const
     if (!house)
         return {};
     return {{u"id"_s, house->id},
+            {u"number"_s, QString::number(house->number)},
             {u"name"_s, house->name},
             {u"street"_s, house->street},
             {u"postalCode"_s, house->postalCode},
@@ -137,6 +200,7 @@ QString HouseModel::save(const QVariantMap &values)
     House house;
     house.id = values.value(u"id"_s).toString();
     house.name = values.value(u"name"_s).toString();
+    house.number = values.value(u"number"_s).toInt();
     house.street = values.value(u"street"_s).toString();
     house.postalCode = values.value(u"postalCode"_s).toString();
     house.city = values.value(u"city"_s).toString();
@@ -182,7 +246,7 @@ bool HouseModel::remove(const QString &id)
 // --- Wohnungen ---
 
 ApartmentModel::ApartmentModel(Database &database, QObject *parent)
-    : ListModel(parent)
+    : NumberedModel(parent)
     , m_repository(database)
 {
 }
@@ -203,9 +267,10 @@ bool ApartmentModel::load(const QString &houseId)
         const QString area = apartment.areaCenti
             ? u"%1 m²"_s.arg(Format::area(*apartment.areaCenti))
             : u"Wohnfläche fehlt"_s;
-        rows.append({apartment.id, apartment.name, tenant, area});
+        rows.append({apartment.id, apartment.name, tenant, area,
+                     QString::number(apartment.number)});
     }
-    setRows(rows);
+    setNumberedRows(rows);
     setError({});
     return true;
 }
@@ -217,6 +282,7 @@ QVariantMap ApartmentModel::values(const QString &id)
         return {};
     return {{u"id"_s, apartment->id},
             {u"houseId"_s, apartment->houseId},
+            {u"number"_s, QString::number(apartment->number)},
             {u"name"_s, apartment->name},
             {u"area"_s, apartment->areaCenti ? Format::area(*apartment->areaCenti) : QString()}};
 }
@@ -227,6 +293,7 @@ QString ApartmentModel::save(const QVariantMap &values)
     apartment.id = values.value(u"id"_s).toString();
     apartment.houseId = m_houseId;
     apartment.name = values.value(u"name"_s).toString();
+    apartment.number = values.value(u"number"_s).toInt();
     const QString area = values.value(u"area"_s).toString().trimmed();
     if (!area.isEmpty()) {
         apartment.areaCenti = Format::parseArea(area);

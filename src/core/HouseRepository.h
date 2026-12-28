@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Numbering.h"
+
 #include <QList>
 #include <QString>
 
@@ -14,6 +16,7 @@ struct House
     QString street;
     QString postalCode;
     QString city;
+    int number = 0; // eindeutig; 0 beim Anlegen = die nächste freie
 
     // Nur beim Lesen gefüllt.
     int apartmentCount = 0;
@@ -28,11 +31,14 @@ class HouseRepository
 public:
     explicit HouseRepository(Database &database) : m_database(database) {}
 
-    // Nach Name sortiert; std::nullopt bei einem Datenbankfehler.
+    // In der Reihenfolge, die numbering() festlegt; std::nullopt bei einem Datenbankfehler.
     std::optional<QList<House>> all();
 
     // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
     bool save(House &house);
+
+    // Nummern und Reihenfolge aller Häuser.
+    Numbering numbering();
 
     // Löscht auch alles, was zum Haus gehört.
     bool remove(const QString &id);

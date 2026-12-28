@@ -3,6 +3,7 @@ qt_add_library(core STATIC
     BackupStore.h BackupStore.cpp
     Database.h Database.cpp
     Format.h Format.cpp
+    Numbering.h Numbering.cpp
     HouseRepository.h HouseRepository.cpp
     ApartmentRepository.h ApartmentRepository.cpp
     TenancyRepository.h TenancyRepository.cpp

@@ -28,6 +28,7 @@ set(qml_files
     qml/AppScrollBar.qml
     qml/AppTextField.qml
     qml/BillingRow.qml
+    qml/ButtonRow.qml
     qml/Breadcrumbs.qml
     qml/ChoiceButton.qml
     qml/ChoiceRow.qml
@@ -59,6 +60,7 @@ set(qml_files
     qml/TenancyForm.qml
     qml/TenancyPage.qml
     qml/StatementForm.qml
+    qml/Tip.qml
     qml/WaterForm.qml
     qml/WaterPage.qml
     qml/YearBar.qml

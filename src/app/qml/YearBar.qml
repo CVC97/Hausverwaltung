@@ -8,6 +8,7 @@ Flow {
 
     property var years: [] // Liste von { id, text }
     property string currentId
+    property real buttonWidth: 0 // alle so breit wie der breiteste
 
     signal opened(string id)
     signal menuRequested(string id, Item source, point position)
@@ -25,6 +26,8 @@ Flow {
             required property var modelData
 
             objectName: "year" + index
+            width: root.buttonWidth
+            onImplicitWidthChanged: root.buttonWidth = Math.max(root.buttonWidth, implicitWidth)
             text: modelData.text
             primary: modelData.id === root.currentId
             T.ContextMenu.onRequested: position =>

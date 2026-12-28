@@ -308,6 +308,22 @@ Window {
         openForm(apartmentForm, id, "Bearbeiten")
     }
 
+    // Seitenleiste und Konflikte folgen der Reihenfolge der Häuser und Wohnungen.
+    function showOrder() {
+        navigation.load()
+        conflicts.load()
+    }
+
+    function renumber(model: var, title: string, what: string) {
+        confirm.ask(title, what + " bekommen die Nummern 1 bis " + model.count
+                    + ", von oben nach unten in der jetzigen Reihenfolge. "
+                    + "Die bisherigen Nummern gehen verloren.",
+                    "Abbrechen", "Neu nummerieren", () => {
+            if (model.renumber())
+                showOrder()
+        })
+    }
+
     function removeApartment(id: string) {
         confirm.askRemove("Wohnung löschen?", apartments.removeText(id), () => {
             if (apartments.remove(id))
@@ -533,6 +549,9 @@ Window {
             onMenuRequested: (itemId, source, position) =>
                 window.showPlaceMenu(window.at(itemId), source, position)
             onNewRequested: window.newHouse()
+            sortable: true
+            onReordered: window.showOrder()
+            onRenumberRequested: window.renumber(window.houses, "Häuser neu nummerieren?", "Die Häuser")
             sectionsVisible: window.backups.reminder.length > 0
 
             ColumnLayout {
@@ -545,17 +564,17 @@ Window {
                     message: window.backups.reminder
                 }
 
-                RowLayout {
-                    spacing: Theme.spacing
-
+                ButtonRow {
                     AppButton {
                         objectName: "reminderButton"
+                        Layout.fillWidth: true
                         text: "Datensicherung öffnen"
                         onClicked: window.showData()
                     }
 
                     AppButton {
                         objectName: "laterButton"
+                        Layout.fillWidth: true
                         text: "Morgen erinnern"
                         onClicked: window.backups.remindLater()
                     }
@@ -569,7 +588,8 @@ Window {
 
         HousePage {
             title: window.house.name ?? ""
-            subtitle: window.house.address ?? ""
+            subtitle: "Nr. " + (window.house.number ?? "")
+                      + (window.house.address ? "  ·  " + window.house.address : "")
             view: window.view
             content: window.view === "income" ? incomeView : window.view === "water" ? waterView
                      : window.view === "statements" ? statementsView : apartmentsView
@@ -592,6 +612,10 @@ Window {
             onMenuRequested: (itemId, source, position) =>
                 window.showPlaceMenu(window.at(window.house.id, itemId), source, position)
             onNewRequested: window.newApartment(window.house.id)
+            sortable: true
+            onReordered: window.showOrder()
+            onRenumberRequested: window.renumber(window.apartments, "Wohnungen neu nummerieren?",
+                                                 "Die Wohnungen dieses Hauses")
         }
     }
 
@@ -702,7 +726,8 @@ Window {
             symbol: "door"
             parentTitle: window.house.name ?? ""
             title: window.apartment.name ?? ""
-            subtitle: area.length > 0 ? "Wohnfläche: " + area + " m²" : "Wohnfläche fehlt"
+            subtitle: "Nr. " + (window.apartment.number ?? "") + "  ·  "
+                      + (area.length > 0 ? "Wohnfläche: " + area + " m²" : "Wohnfläche fehlt")
             listTitle: "Mieter"
             newText: "Mieter eintragen"
             emptyText: "Für diese Wohnung ist noch kein Mieter eingetragen."
@@ -846,7 +871,7 @@ Window {
 
         Text {
             text: "Die Daten können nicht geöffnet werden.\n\n" + window.startupError
-                  + "\n\nEine frühere Sicherung lässt sich oben rechts unter „Daten sichern und "
+                  + "\n\nEine frühere Sicherung lässt sich oben unter „Daten sichern und "
                   + "übertragen“ zurückholen."
             color: Theme.text
             font.pixelSize: Theme.fontLarge

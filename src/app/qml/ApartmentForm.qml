@@ -5,7 +5,8 @@ FormPage {
     id: form
 
     title: itemId.length > 0 ? "Wohnung bearbeiten" : "Wohnung anlegen"
-    collect: () => ({ name: nameField.text, area: areaField.text })
+    collect: () => ({ name: nameField.text, area: areaField.text,
+                      number: numberField.text })
 
     AppTextField {
         id: nameField
@@ -25,6 +26,18 @@ FormPage {
         kind: InputRule.Area
         hint: "z. B. 72,50"
         text: form.initial.area ?? ""
+        onEdited: form.edited()
+        onAccepted: form.save()
+    }
+
+    AppTextField {
+        id: numberField
+        objectName: "numberField"
+        Layout.fillWidth: true
+        label: "Nummer"
+        kind: InputRule.Number
+        hint: "im Haus nur einmal, bestimmt die Reihenfolge"
+        text: form.itemId.length > 0 ? form.initial.number ?? "" : form.model.nextNumber()
         onEdited: form.edited()
         onAccepted: form.save()
     }

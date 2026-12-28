@@ -7,8 +7,6 @@
 #include <QSqlQuery>
 #include <QUuid>
 
-#include <algorithm>
-
 std::optional<QList<Apartment>> ApartmentRepository::ofHouse(const QString &houseId,
                                                              const QDate &today)
 {
@@ -32,10 +30,11 @@ std::optional<QList<Apartment>> ApartmentRepository::select(const QString &colum
     query.prepare(QStringLiteral(
         "SELECT a.id, a.name, a.area_centi,"
         " (SELECT count(*) FROM tenancy n WHERE n.apartment_id = a.id),"
-        " t.tenant, t.start_date, a.house_id"
+        " t.tenant, t.start_date, a.house_id, a.number"
         " FROM apartment a LEFT JOIN tenancy t ON t.apartment_id = a.id"
         "  AND t.start_date <= ? AND (t.end_date IS NULL OR t.end_date >= ?)"
-        " WHERE %1 = ? ORDER BY a.id").arg(column));
+        " WHERE %1 = ? ORDER BY %2")
+                      .arg(column, Numbering::orderBy(QStringLiteral("a"))));
     query.addBindValue(today.toString(Qt::ISODate));
     query.addBindValue(today.toString(Qt::ISODate));
     query.addBindValue(value);
@@ -51,15 +50,12 @@ std::optional<QList<Apartment>> ApartmentRepository::select(const QString &colum
         apartment.name = query.value(1).toString();
         if (!query.isNull(2))
             apartment.areaCenti = query.value(2).toInt();
+        apartment.number = query.value(7).toInt();
         apartment.tenancyCount = query.value(3).toInt();
         apartment.currentTenant = query.value(4).toString();
         apartment.currentSince = QDate::fromString(query.value(5).toString(), Qt::ISODate);
         apartments.append(apartment);
     }
-    std::stable_sort(apartments.begin(), apartments.end(),
-                     [](const Apartment &a, const Apartment &b) {
-                         return Format::naturalLess(a.name, b.name);
-                     });
     return apartments;
 }
 
@@ -88,14 +84,25 @@ bool ApartmentRepository::save(Apartment &apartment)
     const bool isNew = apartment.id.isEmpty();
     const QString id = isNew ? QUuid::createUuid().toString(QUuid::WithoutBraces) : apartment.id;
 
+    Numbering numbers = numbering(apartment.houseId);
+    const auto number = numbers.claim(
+        apartment.number, apartment.id,
+        QStringLiteral("Bitte eine Nummer für die Wohnung eingeben. Beispiel: 1"),
+        QStringLiteral("Die Nummer %1 hat in diesem Haus schon die Wohnung „%2“."));
+    if (!number) {
+        m_error = numbers.errorString();
+        return false;
+    }
+
     QSqlQuery query(m_database.connection());
     query.prepare(isNew
-        ? QStringLiteral("INSERT INTO apartment (name, area_centi, house_id, id)"
-                         " VALUES (?, ?, ?, ?)")
-        : QStringLiteral("UPDATE apartment SET name = ?, area_centi = ?"
+        ? QStringLiteral("INSERT INTO apartment (name, area_centi, number, house_id, id)"
+                         " VALUES (?, ?, ?, ?, ?)")
+        : QStringLiteral("UPDATE apartment SET name = ?, area_centi = ?, number = ?"
                          " WHERE house_id = ? AND id = ?"));
     query.addBindValue(Format::cleaned(apartment.name));
     query.addBindValue(apartment.areaCenti ? QVariant(*apartment.areaCenti) : QVariant());
+    query.addBindValue(*number);
     query.addBindValue(apartment.houseId);
     query.addBindValue(id);
     if (!query.exec()) {
@@ -107,7 +114,13 @@ bool ApartmentRepository::save(Apartment &apartment)
         return false;
     }
     apartment.id = id;
+    apartment.number = *number;
     return true;
+}
+
+Numbering ApartmentRepository::numbering(const QString &houseId)
+{
+    return Numbering(m_database, QStringLiteral("apartment"), QStringLiteral("house_id"), houseId);
 }
 
 bool ApartmentRepository::remove(const QString &id)

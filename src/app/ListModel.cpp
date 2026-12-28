@@ -19,6 +19,8 @@ QVariant ListModel::data(const QModelIndex &index, int role) const
         return row.subtitle;
     case DetailRole:
         return row.detail;
+    case NumberRole:
+        return row.number;
     }
     return {};
 }
@@ -28,7 +30,8 @@ QHash<int, QByteArray> ListModel::roleNames() const
     return {{ItemIdRole, "itemId"},
             {TitleRole, "title"},
             {SubtitleRole, "subtitle"},
-            {DetailRole, "detail"}};
+            {DetailRole, "detail"},
+            {NumberRole, "number"}};
 }
 
 void ListModel::setRows(const QList<Row> &rows)
@@ -37,6 +40,16 @@ void ListModel::setRows(const QList<Row> &rows)
     m_rows = rows;
     endResetModel();
     emit countChanged();
+}
+
+void ListModel::move(int from, int to)
+{
+    if (from == to || from < 0 || to < 0 || from >= count() || to >= count())
+        return;
+    // Qt erwartet die Zeile, vor der eingefügt wird.
+    beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
+    m_rows.move(from, to);
+    endMoveRows();
 }
 
 void ListModel::setError(const QString &message)
