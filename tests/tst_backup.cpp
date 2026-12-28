@@ -142,8 +142,8 @@ private slots:
             QVERIFY(old.open());
             QSqlQuery query(old);
             QVERIFY(query.exec(u"CREATE TABLE house (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT "
-                               "NULL, street TEXT NOT NULL DEFAULT '', postal_code TEXT NOT NULL "
-                               "DEFAULT '', city TEXT NOT NULL DEFAULT '')"_s));
+                               u"NULL, street TEXT NOT NULL DEFAULT '', postal_code TEXT NOT NULL "
+                               u"DEFAULT '', city TEXT NOT NULL DEFAULT '')"_s));
             QVERIFY(query.exec(u"INSERT INTO house (id, name) VALUES ('1', 'Bestand')"_s));
             QVERIFY(query.exec(u"PRAGMA user_version = 1"_s));
         }

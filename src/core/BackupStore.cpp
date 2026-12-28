@@ -155,7 +155,7 @@ std::optional<QString> BackupStore::describe(const QString &path)
                 && query.value(0).toString() == u"ok"_s;
             if (version > Database::latestVersion() && houses >= 0) {
                 m_error = u"Diese Sicherung stammt aus einer neueren Programmversion. "
-                          "Bitte zuerst das Programm aktualisieren."_s;
+                          u"Bitte zuerst das Programm aktualisieren."_s;
             } else if (version > 0 && houses >= 0 && intact) {
                 // Die erste Version kannte nur Häuser.
                 const int apartments = std::max(0, number(u"SELECT count(*) FROM apartment"_s));
@@ -196,7 +196,7 @@ bool BackupStore::restore(const QString &path)
         QFile::remove(incoming);
         m_database.open(m_databaseFile);
         m_error = u"Die bisherigen Daten sind gerade gesperrt. Bitte andere Programme schließen "
-                  "und noch einmal versuchen."_s;
+                  u"und noch einmal versuchen."_s;
         return false;
     }
     if (!QFile::rename(incoming, m_databaseFile) || !m_database.open(m_databaseFile)) {
@@ -254,7 +254,7 @@ QList<BackupStore::Entry> BackupStore::entriesIn(const QString &folder)
     // „Nebenkosten“ hieß das Programm bis Dezember 2026.
     static const QRegularExpression pattern(
         u"^(?:Hausverwaltung|Nebenkosten)-Sicherung ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2})"
-        "(?: \\(([0-9]+)\\))?\\.sqlite$"_s);
+        u"(?: \\(([0-9]+)\\))?\\.sqlite$"_s);
     struct Numbered
     {
         Entry entry;

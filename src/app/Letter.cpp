@@ -157,17 +157,17 @@ QString explanationText(CostKey key)
         return u"Die Kosten werden gleichmäßig auf alle Wohnungen des Hauses verteilt."_s;
     case CostKey::Area:
         return u"Die Kosten werden nach Quadratmetern verteilt. Maßgeblich ist der Anteil Ihrer "
-               "Wohnung an der Wohnfläche des ganzen Hauses."_s;
+               u"Wohnung an der Wohnfläche des ganzen Hauses."_s;
     case CostKey::Persons:
         return u"Für jeden Tag zählt, wie viele Personen in einer Wohnung leben. Zwei Personen "
-               "in 100 Tagen ergeben 200 Personentage. Ihr Anteil sind Ihre Personentage im "
-               "Verhältnis zu denen aller Mieter."_s;
+               u"in 100 Tagen ergeben 200 Personentage. Ihr Anteil sind Ihre Personentage im "
+               u"Verhältnis zu denen aller Mieter."_s;
     case CostKey::Water:
         return u"Maßgeblich ist der Verbrauch laut Wasserzähler. Ihr Anteil ist Ihr Verbrauch im "
-               "Verhältnis zum Verbrauch aller Mieter."_s;
+               u"Verhältnis zum Verbrauch aller Mieter."_s;
     case CostKey::Heating:
         return u"Der Messdienst liest die Geräte ab und berechnet den Betrag für jede Wohnung. "
-               "Er wird unverändert übernommen."_s;
+               u"Er wird unverändert übernommen."_s;
     }
     Q_UNREACHABLE_RETURN({});
 }
@@ -346,7 +346,7 @@ void drawExplanation(Page &page, const Letter &letter)
     }
     page.ensure(20);
     page.paragraph(u"Wohnen Sie nicht das ganze Jahr hier, zählen bei Wohnfläche und Wohneinheit "
-                   "nur Ihre Tage, zum Beispiel 59 von 365."_s, 0);
+                   u"nur Ihre Tage, zum Beispiel 59 von 365."_s, 0);
 }
 
 // Eine Tabelle über alles, wie im früheren Programm.
@@ -354,8 +354,8 @@ void drawClassic(Page &page, const Letter &letter)
 {
     const Billing::Share &share = letter.share;
     page.paragraph(u"anbei übersenden wir Ihnen die Betriebskostenabrechnung für den "
-                   "untenstehenden Zeitraum. Die zugrunde liegenden Belege können Sie auf Wunsch "
-                   "einsehen."_s, 4);
+                   u"untenstehenden Zeitraum. Die zugrunde liegenden Belege können Sie auf Wunsch "
+                   u"einsehen."_s, 4);
     const bool heating = std::any_of(share.lines.begin(), share.lines.end(),
                                      [](const Billing::Line &line) {
                                          return line.cost.key == CostKey::Heating;
@@ -436,7 +436,7 @@ void drawClear(Page &page, const Letter &letter)
     const qint64 balance = share.balanceCents().value_or(0);
 
     page.paragraph(u"hier ist Ihre Abrechnung für %1. Die Belege dazu können Sie auf Wunsch "
-                   "einsehen."_s.arg(letter.result.from.year()), 3.5);
+                   u"einsehen."_s.arg(letter.result.from.year()), 3.5);
 
     constexpr double boxHeight = 16;
     page.fill(leftEdge, page.y, rightEdge - leftEdge, boxHeight, boxColor);
@@ -526,13 +526,13 @@ QString Letter::problem() const
         return u"Die Abrechnung ist noch unvollständig."_s;
     if (landlord.name.isEmpty() || landlord.street.isEmpty() || landlord.city.isEmpty())
         return u"Bitte zuerst Name und Anschrift des Vermieters eintragen. Das geht oben rechts "
-               "über den Briefumschlag."_s;
+               u"über den Briefumschlag."_s;
     if (*balance > 0 && landlord.iban.isEmpty())
         return u"Für die Nachzahlung fehlt die IBAN des Vermieters. Sie lässt sich oben rechts "
-               "über den Briefumschlag eintragen."_s;
+               u"über den Briefumschlag eintragen."_s;
     if (share.tenancy.street.isEmpty() && (house.street.isEmpty() || house.city.isEmpty()))
         return u"Die Anschrift des Mieters fehlt. Bitte Straße und Ort beim Haus eintragen oder "
-               "eine eigene Postanschrift beim Mieter."_s;
+               u"eine eigene Postanschrift beim Mieter."_s;
     return {};
 }
 

@@ -171,8 +171,8 @@ bool InputRule::accept(QString &input, int &pos) const
         return input.size() <= 2;
     case Money:
         return atEnd ? matches(u"[0-9]{0,7}|[0-9]{1,7}[.,][0-9]{0,2}"
-                               "|[0-9]{1,3}(?:\\.[0-9]{3})?\\.[0-9]{0,3}"
-                               "|[0-9]{1,3}(?:\\.[0-9]{3}){1,2},[0-9]{0,2}"_s, input)
+                               u"|[0-9]{1,3}(?:\\.[0-9]{3})?\\.[0-9]{0,3}"
+                               u"|[0-9]{1,3}(?:\\.[0-9]{3}){1,2},[0-9]{0,2}"_s, input)
                      : matches(u"[0-9.]{0,10}(?:,[0-9]{0,2})?"_s, input);
     case Area:
         return matches(u"[0-9]{0,5}|[0-9]{%1,5}[.,][0-9]{0,2}"_s.arg(atEnd ? 1 : 0), input);

@@ -91,7 +91,7 @@ QUrl LandlordModel::preview(const QVariantMap &values)
     if (!file.open(QIODevice::WriteOnly) || !Letter::sample(*landlord).writePdf(&file)
         || !file.commit()) {
         setError(u"Das Muster konnte nicht gespeichert werden. Falls es noch geöffnet ist, bitte "
-                 "zuerst schließen."_s);
+                 u"zuerst schließen."_s);
         return {};
     }
     setError({});
@@ -182,7 +182,7 @@ QUrl LetterExporter::write(const QString &fileName,
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || !writePdf(&file) || !file.commit())
         return fail(u"Das PDF konnte nicht gespeichert werden. Falls es noch in einem anderen "
-                    "Programm geöffnet ist, dieses bitte zuerst schließen."_s);
+                    u"Programm geöffnet ist, dieses bitte zuerst schließen."_s);
     finish(QDir::toNativeSeparators(path), {});
     return QUrl::fromLocalFile(path);
 }

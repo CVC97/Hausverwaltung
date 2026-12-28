@@ -60,7 +60,7 @@ QString adoptOldNames(const QDir &dataDir, bool isDefaultDir)
     if (isDefaultDir && !dataDir.exists() && QDir(oldDir).exists()
         && !QDir().rename(oldDir, dataDir.path()))
         return u"Die bisherigen Daten lassen sich nicht übernehmen. Bitte schließen Sie die alte "
-               "Version des Programms und starten Sie dieses noch einmal.\n\nOrdner: %1"_s
+               u"Version des Programms und starten Sie dieses noch einmal.\n\nOrdner: %1"_s
             .arg(QDir::toNativeSeparators(oldDir));
 
     const QString oldFile = dataDir.filePath(u"nebenkosten.sqlite"_s);

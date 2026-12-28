@@ -251,7 +251,7 @@ QString ApartmentModel::removeText(const QString &id)
     return apartment->tenancyCount == 0
         ? u"„%1“ wird endgültig gelöscht."_s.arg(apartment->name)
         : u"„%1“ wird endgültig gelöscht, zusammen mit allen eingetragenen Mietern "
-           "und ihren Angaben in Abrechnungen und Wasserständen."_s.arg(
+           u"und ihren Angaben in Abrechnungen und Wasserständen."_s.arg(
               apartment->name);
 }
 
@@ -384,7 +384,7 @@ QString TenancyModel::save(const QVariantMap &values)
         const auto number = parsePersons(count);
         if (!date || !number) {
             setError(u"Bitte bei jeder Änderung der Personenzahl Datum und Anzahl eingeben. "
-                     "Beispiel: ab 01.06.2025, 3 Personen"_s);
+                     u"Beispiel: ab 01.06.2025, 3 Personen"_s);
             return {};
         }
         tenancy.changes.append({*date, *number});
@@ -401,7 +401,7 @@ QString TenancyModel::save(const QVariantMap &values)
             *cents = Format::parseMoney(text);
             if (!*cents) {
                 setError(u"Monatliche Zahlungen: „%1“ ist kein gültiger Betrag. "
-                         "Beispiel: 610,00"_s.arg(text));
+                         u"Beispiel: 610,00"_s.arg(text));
                 return false;
             }
         }
@@ -410,7 +410,7 @@ QString TenancyModel::save(const QVariantMap &values)
             const auto month = Format::parseMonth(from);
             if (!month) {
                 setError(u"Monatliche Zahlungen: Bitte bei jeder Änderung den Monat eingeben, ab "
-                         "dem sie gilt. Beispiel: 11.2026"_s);
+                         u"dem sie gilt. Beispiel: 11.2026"_s);
                 return false;
             }
             payment.from = *month;
@@ -440,8 +440,8 @@ QString TenancyModel::removeText(const QString &id) const
     if (!tenancy)
         return {};
     return u"Der Eintrag „%1“ (%2) wird endgültig gelöscht, zusammen mit seinen Angaben in "
-           "Abrechnungen und Wasserständen. Bei einem Auszug bitte nicht löschen, sondern das Auszugsdatum "
-           "eintragen."_s
+           u"Abrechnungen und Wasserständen. Bei einem Auszug bitte nicht löschen, sondern das Auszugsdatum "
+           u"eintragen."_s
         .arg(tenancy->tenant, period(*tenancy));
 }
 

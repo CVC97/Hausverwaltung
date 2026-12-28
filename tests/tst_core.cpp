@@ -177,8 +177,8 @@ private slots:
             QVERIFY(old.open());
             QSqlQuery query(old);
             QVERIFY(query.exec(u"CREATE TABLE house (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT "
-                               "NULL, street TEXT NOT NULL DEFAULT '', postal_code TEXT NOT NULL "
-                               "DEFAULT '', city TEXT NOT NULL DEFAULT '')"_s));
+                               u"NULL, street TEXT NOT NULL DEFAULT '', postal_code TEXT NOT NULL "
+                               u"DEFAULT '', city TEXT NOT NULL DEFAULT '')"_s));
             QVERIFY(query.exec(u"INSERT INTO house (id, name) VALUES ('1', 'Bestand')"_s));
             QVERIFY(query.exec(u"PRAGMA user_version = 1"_s));
         }
@@ -857,13 +857,13 @@ private slots:
                 statements << u"INSERT INTO statement (id, house_id, year) VALUES ('%1', '%2', %1)"_s
                                   .arg(year).arg(house)
                            << u"INSERT INTO tenant_values (statement_id, tenancy_id, persons,"
-                              " heating_cents) VALUES ('%1', '%2', %3, 100)"_s
+                              u" heating_cents) VALUES ('%1', '%2', %3, 100)"_s
                                   .arg(year).arg(id).arg(persons);
             }
             for (const auto &[position, name] : {std::pair(0, u"Abwasser"_s), std::pair(1, u"Wasser"_s),
                                                  std::pair(2, u"Wasseruhr"_s)})
                 statements << u"INSERT INTO cost (statement_id, position, name, cost_key)"
-                              " VALUES ('2025', %1, '%2', 'persons')"_s.arg(position).arg(name);
+                              u" VALUES ('2025', %1, '%2', 'persons')"_s.arg(position).arg(name);
             for (const QString &statement : std::as_const(statements))
                 QVERIFY2(query.exec(statement), qPrintable(statement));
         }

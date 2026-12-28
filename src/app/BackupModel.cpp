@@ -80,7 +80,7 @@ QString BackupModel::reminder() const
         return {};
     if (m_settings.value(placeKey).toString().isEmpty())
         return u"Ihre Daten liegen nur auf diesem Computer. Geht er kaputt, sind sie verloren. "
-               "Empfohlen ist eine Kopie auf einem USB-Stick oder in einem Cloud-Ordner."_s;
+               u"Empfohlen ist eine Kopie auf einem USB-Stick oder in einem Cloud-Ordner."_s;
     const QDateTime copied = m_settings.value(copiedKey).toDateTime();
     if (!secondPlaceBehind())
         return {};
@@ -89,7 +89,7 @@ QString BackupModel::reminder() const
                       .arg(copied.toString(u"dd.MM.yyyy"_s))
                 : u"Am zweiten Ort liegt noch keine Kopie Ihrer Daten."_s)
         + u" Bitte den USB-Stick einstecken oder das Laufwerk verbinden und dann „Jetzt "
-          "sichern“ wählen."_s;
+          u"sichern“ wählen."_s;
 }
 
 bool BackupModel::secondPlaceBehind() const
@@ -112,8 +112,8 @@ QString BackupModel::closingProblem()
     if (!secondPlaceBehind())
         return {};
     return u"Auf diesem Computer ist alles gesichert, am zweiten Ort (%1) fehlt aber die neueste "
-           "Kopie.\n\nBitte den USB-Stick einstecken oder das Laufwerk verbinden und das Programm "
-           "dann noch einmal beenden."_s.arg(secondPlace());
+           u"Kopie.\n\nBitte den USB-Stick einstecken oder das Laufwerk verbinden und das Programm "
+           u"dann noch einmal beenden."_s.arg(secondPlace());
 }
 
 bool BackupModel::copyToSecondPlace()
@@ -156,7 +156,7 @@ void BackupModel::chooseSecondPlace(const QUrl &folder)
         return finish({}, u"Dieser Ordner lässt sich nicht verwenden."_s);
     if (QDir(path) == QDir(own) || QDir(path) == QDir(m_store.folder()))
         return finish({}, u"Dort liegen die Daten schon. Bitte einen Ort auf einem anderen Gerät "
-                          "wählen."_s);
+                          u"wählen."_s);
     m_settings.setValue(placeKey, path);
     m_settings.remove(copiedKey);
     m_settings.remove(snoozeKey);
@@ -206,7 +206,7 @@ QString BackupModel::restoreText(const QString &path)
         return {};
     }
     return u"Die Datei enthält %1. Alle jetzigen Daten werden dadurch ersetzt.\n\nDer jetzige "
-           "Stand wird vorher gesichert, Sie können also wieder zurück."_s
+           u"Stand wird vorher gesichert, Sie können also wieder zurück."_s
         .arg(*content);
 }
 

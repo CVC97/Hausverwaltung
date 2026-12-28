@@ -335,8 +335,8 @@ QString WaterModel::removeText(const QString &id) const
     for (const WaterSheet &sheet : m_sheets) {
         if (sheet.id == id)
             return u"Die Wasserstände %1 werden für alle Wohnungen des Hauses endgültig gelöscht. "
-                   "Der Verbrauch fehlt dann auch in der Abrechnung %1, falls er dort nicht von "
-                   "Hand eingetragen ist."_s.arg(sheet.year);
+                   u"Der Verbrauch fehlt dann auch in der Abrechnung %1, falls er dort nicht von "
+                   u"Hand eingetragen ist."_s.arg(sheet.year);
     }
     return {};
 }

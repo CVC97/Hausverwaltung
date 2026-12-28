@@ -89,9 +89,9 @@ public:
         fill(x, top, thickness, height, Qt::black);
     }
 
-    void horizontal(double from, double to, double y, double thickness)
+    void horizontal(double from, double to, double top, double thickness)
     {
-        fill(from, y, to - from + thickness, thickness, Qt::black);
+        fill(from, top, to - from + thickness, thickness, Qt::black);
     }
 
     void newPage()

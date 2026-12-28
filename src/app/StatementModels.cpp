@@ -362,7 +362,7 @@ QString StatementModel::removeText(const QString &id) const
     for (const Statement &statement : m_statements) {
         if (statement.id == id)
             return u"Die Abrechnung %1 wird für alle Mieter des Hauses endgültig gelöscht, "
-                   "zusammen mit allen eingetragenen Kosten und Angaben."_s
+                   u"zusammen mit allen eingetragenen Kosten und Angaben."_s
                 .arg(statement.year);
     }
     return {};

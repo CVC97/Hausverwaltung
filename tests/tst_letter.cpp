@@ -95,7 +95,7 @@ private slots:
         QCOMPARE(letter.dueDate(), QDate(2026, 3, 30));
         QCOMPARE(letter.paymentCode(),
                  u"BCD\n002\n1\nSCT\nMUSTDEFFXXX\nErika Beispiel\nDE89370400440532013000\n"
-                 "EUR73.05\n\n\nNebenkosten 2025, EG, Max Muster"_s);
+                 u"EUR73.05\n\n\nNebenkosten 2025, EG, Max Muster"_s);
         letter.share.tenancy.tenant = QString(300, u'x');
         QCOMPARE(letter.reference().size(), 140);
         letter.landlord.name = QString(300, u'x');
