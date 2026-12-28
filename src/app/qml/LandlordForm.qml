@@ -182,6 +182,7 @@ FormPage {
         objectName: "daysField"
         Layout.fillWidth: true
         label: "Zahlungsziel in Tagen"
+        kind: InputRule.Count
         hint: "ab dem Datum des Briefs"
         text: form.initial.paymentDays ?? "14"
         onEdited: form.edited()

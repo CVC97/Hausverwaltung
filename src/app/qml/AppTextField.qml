@@ -1,13 +1,17 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// Eingabefeld mit dauerhaft sichtbarer Beschriftung darüber.
+// Eingabefeld mit dauerhaft sichtbarer Beschriftung darüber. kind legt fest, was sich
+// eingeben lässt, z. B. InputRule.Date.
 Column {
     id: root
 
     property string label
     property string hint
     property string description: label // für Bildschirmleser, falls label leer ist
+    property alias kind: rule.kind
+    property string problem // warum die Eingabe nicht gilt, nach dem Verlassen des Feldes
     property alias text: input.text
     property alias input: input
 
@@ -16,20 +20,64 @@ Column {
 
     spacing: 8
 
-    Row {
-        visible: root.label.length > 0
+    // Vereinheitlicht die Schreibweise und prüft, was sich beim Tippen noch nicht zeigt.
+    function finish() {
+        const result = rule.normalized(input.text)
+        if (result !== input.text) {
+            input.text = result
+            edited()
+        }
+        problem = rule.problem(input.text)
+    }
+
+    InputRule {
+        id: rule
+    }
+
+    RowLayout {
+        width: root.width
+        visible: root.label.length > 0 || root.problem.length > 0
         spacing: 10
 
         Text {
+            visible: root.label.length > 0
             text: root.label
             color: Theme.text
             font.pixelSize: Theme.fontNormal
         }
 
         Text {
-            visible: root.hint.length > 0
+            Layout.fillWidth: true
+            visible: root.hint.length > 0 && root.problem.length === 0
             text: root.hint
             color: Theme.textMuted
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontNormal
+        }
+
+        // Steht an der Stelle des Hinweises, damit darunter nichts springt.
+        Rectangle {
+            Layout.preferredWidth: 20
+            Layout.preferredHeight: 20
+            visible: root.problem.length > 0
+            color: Theme.text
+
+            Text {
+                anchors.centerIn: parent
+                text: "!"
+                color: Theme.background
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+        }
+
+        Text {
+            objectName: "problemText"
+            Layout.fillWidth: true
+            visible: root.problem.length > 0
+            text: root.problem
+            color: Theme.text
+            elide: Text.ElideRight
             font.pixelSize: Theme.fontNormal
         }
     }
@@ -50,9 +98,18 @@ Column {
         selectedTextColor: Theme.background
         selectByMouse: true
         Accessible.name: root.description
-        Accessible.description: root.hint
-        onAccepted: root.accepted()
-        onTextEdited: root.edited()
+        Accessible.description: root.problem.length > 0 ? root.problem : root.hint
+        validator: rule.kind === InputRule.Text ? null : rule
+        onAccepted: {
+            root.finish()
+            root.accepted()
+        }
+        onTextEdited: {
+            root.problem = ""
+            root.edited()
+        }
+        // focus statt activeFocus: Ein Wechsel in ein anderes Programm zählt nicht als Verlassen.
+        onFocusChanged: if (!focus) root.finish()
 
         background: Rectangle {
             color: input.hovered && !input.activeFocus ? Theme.surfaceHover : Theme.surface

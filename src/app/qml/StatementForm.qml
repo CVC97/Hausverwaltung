@@ -117,6 +117,7 @@ FormPage {
             objectName: "yearField"
             Layout.fillWidth: true
             label: "Jahr"
+            kind: InputRule.Year
             text: form.source.year ?? ""
             onEdited: form.edited()
             onAccepted: form.advance(input)
@@ -203,6 +204,7 @@ FormPage {
                     objectName: "costAmount" + costRow.index
                     Layout.preferredWidth: 150
                     label: costRow.index === 0 ? "Betrag in €" : ""
+                    kind: InputRule.Money
                     description: "Betrag in €"
                     text: costRow.modelData.amount
                     onEdited: {
@@ -253,6 +255,7 @@ FormPage {
             objectName: "waterAmount"
             Layout.fillWidth: true
             label: "Kosten des Hauses in €"
+            kind: InputRule.Money
             text: form.waterAmount
             onEdited: {
                 form.waterAmount = text
@@ -312,8 +315,8 @@ FormPage {
         title: "Angaben je Mieter"
         hint: form.tenants.length === 0
               ? "In diesem Jahr ist in diesem Haus kein Mieter eingetragen."
-              : "Vorauszahlungen sind die Beträge für das ganze Jahr in €. Gab es keine, tragen "
-                + "Sie bitte 0 ein. Die Personenzahl steht beim Mieter und lässt sich dort über "
+              : "Vorauszahlungen sind die Beträge für das ganze Jahr in €. Stehen beim Mieter "
+                + "Monatsbeträge, sind sie schon ausgefüllt. Gab es keine, tragen Sie bitte 0 ein. Die Personenzahl steht beim Mieter und lässt sich dort über "
                 + "„Bearbeiten“ ändern."
     }
 
@@ -350,6 +353,7 @@ FormPage {
                     Layout.fillWidth: true
                     visible: form.usesHeating
                     label: "Heizkosten in €"
+                    kind: InputRule.Money
                     text: tenantRow.entry.heating ?? ""
                     onEdited: form.setEntry(tenantRow.modelData.id, "heating", text)
                     onAccepted: form.advance(input)
@@ -360,6 +364,7 @@ FormPage {
                     Layout.fillWidth: true
                     visible: form.usesWater
                     label: "Wasser in m³"
+                    kind: InputRule.Volume
                     text: tenantRow.entry.water ?? ""
                     onEdited: form.setEntry(tenantRow.modelData.id, "water", text)
                     onAccepted: form.advance(input)
@@ -370,12 +375,24 @@ FormPage {
                 }
             }
 
+            // Steht immer da, auch ohne Abweichung, damit beim Eintragen nichts springt.
+            Text {
+                Layout.fillWidth: true
+                visible: tenantRow.modelData.operatingPrepaid.length > 0
+                text: "Vereinbart beim Mieter: Betriebskosten " + tenantRow.modelData.operatingPrepaid
+                      + " €, Heizkosten " + tenantRow.modelData.heatingPrepaid + " €"
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontNormal
+                wrapMode: Text.WordWrap
+            }
+
             TwoColumns {
                 AppTextField {
                     objectName: "operatingPrepaid" + tenantRow.index
                     Layout.fillWidth: true
                     label: "Vorauszahlung Betriebskosten"
-                    text: tenantRow.entry.operatingPrepaid ?? ""
+                    kind: InputRule.Money
+                    text: tenantRow.entry.operatingPrepaid || tenantRow.modelData.operatingPrepaid
                     onEdited: form.setEntry(tenantRow.modelData.id, "operatingPrepaid", text)
                     onAccepted: form.advance(input)
                 }
@@ -384,7 +401,8 @@ FormPage {
                     objectName: "heatingPrepaid" + tenantRow.index
                     Layout.fillWidth: true
                     label: "Vorauszahlung Heizkosten"
-                    text: tenantRow.entry.heatingPrepaid ?? ""
+                    kind: InputRule.Money
+                    text: tenantRow.entry.heatingPrepaid || tenantRow.modelData.heatingPrepaid
                     onEdited: form.setEntry(tenantRow.modelData.id, "heatingPrepaid", text)
                     onAccepted: form.advance(input)
                 }

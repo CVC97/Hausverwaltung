@@ -18,7 +18,7 @@ using namespace Qt::StringLiterals;
 namespace {
 
 const QString timeFormat = u"yyyy-MM-dd HH-mm-ss"_s;
-const QString secondSubfolder = u"Nebenkosten-Sicherungen"_s;
+const QString secondSubfolder = u"Hausverwaltung-Sicherungen"_s;
 
 QString countText(int count, const QString &one, const QString &many)
 {
@@ -91,7 +91,7 @@ bool BackupStore::create()
                       .arg(QDir::toNativeSeparators(m_folder));
         return false;
     }
-    const QString name = u"Nebenkosten-Sicherung "_s
+    const QString name = u"Hausverwaltung-Sicherung "_s
         + QDateTime::currentDateTime().toString(timeFormat);
     QString path = folder.filePath(name + u".sqlite"_s);
     for (int number = 2; QFile::exists(path); ++number)
@@ -251,8 +251,9 @@ QList<BackupStore::Entry> BackupStore::entriesAt(const QString &secondFolder)
 
 QList<BackupStore::Entry> BackupStore::entriesIn(const QString &folder)
 {
+    // „Nebenkosten“ hieß das Programm bis Dezember 2026.
     static const QRegularExpression pattern(
-        u"^Nebenkosten-Sicherung ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2})"
+        u"^(?:Hausverwaltung|Nebenkosten)-Sicherung ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}-[0-9]{2})"
         "(?: \\(([0-9]+)\\))?\\.sqlite$"_s);
     struct Numbered
     {

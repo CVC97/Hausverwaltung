@@ -207,7 +207,9 @@ QVariantList StatementModel::tenants(const QString &year)
         list.append(QVariantMap{{u"id"_s, share.tenancy.id},
                                 {u"tenant"_s, share.tenancy.tenant},
                                 {u"place"_s, place},
-                                {u"persons"_s, spansText(share.spans)}});
+                                {u"persons"_s, spansText(share.spans)},
+                                {u"operatingPrepaid"_s, moneyText(share.operatingPrepaidCents)},
+                                {u"heatingPrepaid"_s, moneyText(share.heatingPrepaidCents)}});
     }
     return list;
 }
@@ -281,6 +283,13 @@ QString StatementModel::save(const QVariantMap &values)
         if ((!operatingPrepaid.isEmpty() && !result.operatingPrepaidCents)
             || (!heatingPrepaid.isEmpty() && !result.heatingPrepaidCents))
             return fail(u"Eine Vorauszahlung von „%1“ ist ungültig. Beispiel: 960,00"_s.arg(name));
+        // Nur Abweichungen speichern: So wirkt eine spätere Korrektur der Monatsbeträge auch hier.
+        const auto forget = [&tenant](std::optional<qint64> &cents, const QString &key) {
+            if (cents && moneyText(cents) == tenant.value(key).toString())
+                cents.reset();
+        };
+        forget(result.operatingPrepaidCents, u"operatingPrepaid"_s);
+        forget(result.heatingPrepaidCents, u"heatingPrepaid"_s);
         if (result.heatingCents || result.waterMilli || result.operatingPrepaidCents
             || result.heatingPrepaidCents)
             statement.tenants.insert(id, result);
@@ -398,6 +407,14 @@ QVariantMap BillingModel::ofTenancy(const QString &tenancyId) const
     const auto prepaidText = [](const std::optional<qint64> &cents) {
         return !cents ? u"fehlt"_s : *cents == 0 ? euro(0) : u"− "_s + euro(*cents);
     };
+    // Woher die Vorauszahlung stammt; leer, wenn es beim Mieter keine Monatsbeträge gibt.
+    const auto prepaidNote = [share](const std::optional<qint64> &cents, qint64 Billing::Prepaid::*part) {
+        if (!share->agreed)
+            return QString();
+        const qint64 agreed = *share->agreed.*part;
+        return cents == agreed ? u"Nach den vereinbarten Monatsbeträgen"_s
+                               : u"Von Hand eingetragen, vereinbart sind %1"_s.arg(euro(agreed));
+    };
     return {{u"period"_s, u"%1 bis %2 (%3 von %4 Tagen)"_s
                               .arg(Format::date(share->from), Format::date(share->to))
                               .arg(share->days)
@@ -406,6 +423,10 @@ QVariantMap BillingModel::ofTenancy(const QString &tenancyId) const
             {u"sum"_s, euro(share->sumCents)},
             {u"operatingPrepaid"_s, prepaidText(share->operatingPrepaidCents)},
             {u"heatingPrepaid"_s, prepaidText(share->heatingPrepaidCents)},
+            {u"operatingNote"_s, prepaidNote(share->operatingPrepaidCents,
+                                             &Billing::Prepaid::operatingCents)},
+            {u"heatingNote"_s, prepaidNote(share->heatingPrepaidCents,
+                                           &Billing::Prepaid::heatingCents)},
             {u"balanceTitle"_s, balance ? balanceTitle(*balance) : QString()},
             {u"balance"_s, balance ? euro(std::abs(*balance)) : QString()},
             {u"complete"_s, balance.has_value()}};

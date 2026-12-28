@@ -31,6 +31,13 @@ struct PersonSpan
     int days = 0;
 };
 
+// Vorauszahlungen eines Mieters für ein Jahr.
+struct Prepaid
+{
+    qint64 operatingCents = 0;
+    qint64 heatingCents = 0;
+};
+
 struct Share
 {
     Tenancy tenancy;
@@ -42,8 +49,10 @@ struct Share
     QList<Line> lines;
     qint64 sumCents = 0; // ohne Posten, bei denen etwas fehlt
     bool complete = true;    // ob alle Posten berechnet sind
+    // In der Abrechnung eingetragen, sonst nach den Monatsbeträgen.
     std::optional<qint64> operatingPrepaidCents;
     std::optional<qint64> heatingPrepaidCents;
+    std::optional<Prepaid> agreed; // nach den Monatsbeträgen
 
     // Positiv: Nachzahlung, negativ: Guthaben. Leer, solange dafür noch etwas fehlt.
     std::optional<qint64> balanceCents() const
@@ -70,6 +79,10 @@ QString keyText(CostKey key);
 
 // Ob das Mietverhältnis in dem Jahr mindestens einen Tag besteht.
 bool inYear(const Tenancy &tenancy, int year);
+
+// Summe der Monatsbeträge im Jahr. Jeder angefangene Monat zählt voll. Leer, wenn für einen
+// Monat die Nebenkosten oder deren Aufteilung fehlen.
+std::optional<Prepaid> agreedPrepaid(const Tenancy &tenancy, int year);
 
 Result calculate(const Statement &statement, const QList<Apartment> &apartments,
                  const QList<Tenancy> &tenancies);

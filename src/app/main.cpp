@@ -1,4 +1,5 @@
 #include "BackupModel.h"
+#include "ConflictModel.h"
 #include "Database.h"
 #include "LetterModels.h"
 #include "Models.h"
@@ -21,6 +22,8 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
+const QString databaseName = u"hausverwaltung.sqlite"_s;
 
 void loadFont()
 {
@@ -47,12 +50,36 @@ void takeScreenshots(QQuickWindow *window, const QString &directory, const bool 
     });
 }
 
+// Bis Dezember 2026 hieß das Programm „Nebenkostenabrechnung“. Übernimmt dessen Daten, damit
+// es nach der Umbenennung nicht leer startet. Ergebnis: Fehlermeldung oder leer.
+QString adoptOldNames(const QDir &dataDir, bool isDefaultDir)
+{
+    const QString oldDir = QDir::cleanPath(dataDir.filePath(u"../Nebenkostenabrechnung"_s));
+    if (isDefaultDir && !dataDir.exists() && QDir(oldDir).exists()
+        && !QDir().rename(oldDir, dataDir.path()))
+        return u"Die bisherigen Daten lassen sich nicht übernehmen. Bitte schließen Sie die alte "
+               "Version des Programms und starten Sie dieses noch einmal.\n\nOrdner: %1"_s
+            .arg(QDir::toNativeSeparators(oldDir));
+
+    const QString oldFile = dataDir.filePath(u"nebenkosten.sqlite"_s);
+    const QString newFile = dataDir.filePath(databaseName);
+    if (!QFile::exists(oldFile) || QFile::exists(newFile))
+        return {};
+    // Das Journal gehört zur Datenbank: Ohne es ginge ein unterbrochener Vorgang verloren.
+    const QString journal = u"-journal"_s;
+    if (QFile::exists(oldFile + journal) && !QFile::rename(oldFile + journal, newFile + journal))
+        return u"Die Datei %1 lässt sich nicht umbenennen."_s.arg(oldFile + journal);
+    if (!QFile::rename(oldFile, newFile))
+        return u"Die Datei %1 lässt sich nicht umbenennen."_s.arg(oldFile);
+    return {};
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    QCoreApplication::setApplicationName(u"Nebenkostenabrechnung"_s);
+    QCoreApplication::setApplicationName(u"Hausverwaltung"_s);
     QCoreApplication::setApplicationVersion(QStringLiteral(APP_VERSION));
     QLocale::setDefault(QLocale(QLocale::German, QLocale::Germany));
 
@@ -62,7 +89,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption dataDirOption(
         u"data-dir"_s, u"Ordner für Datenbank und Einstellungen."_s, u"Ordner"_s,
         QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-            + u"/Nebenkostenabrechnung"_s);
+            + u"/Hausverwaltung"_s);
     const QCommandLineOption screenshotOption(
         u"screenshot"_s, u"Bilder der Oberfläche speichern und beenden."_s, u"Ordner"_s);
     parser.addOptions({dataDirOption, screenshotOption});
@@ -72,12 +99,14 @@ int main(int argc, char *argv[])
     QGuiApplication::setWindowIcon(QIcon(u":/logo/logo.png"_s));
 
     const QDir dataDir(QDir(parser.value(dataDirOption)).absolutePath());
+    QString startupError = adoptOldNames(dataDir, !parser.isSet(dataDirOption));
     Database database;
     HouseModel houses(database);
     ApartmentModel apartments(database);
     TenancyModel tenancies(database);
     StatementModel statements(database);
     BillingModel billing(database);
+    ConflictModel conflicts(database);
     LandlordModel landlord(database);
     // Mit eigenem Datenordner bleiben auch die PDFs dort, statt bei den echten zu landen.
     const QDir documents(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
@@ -87,11 +116,12 @@ int main(int argc, char *argv[])
                                : documents.filePath(u"Nebenkostenabrechnungen"_s));
     NavigationModel navigation(database);
     QSettings settings(dataDir.filePath(u"einstellungen.ini"_s), QSettings::IniFormat);
-    BackupStore backupStore(database, dataDir.filePath(u"nebenkosten.sqlite"_s),
+    BackupStore backupStore(database, dataDir.filePath(databaseName),
                             dataDir.filePath(u"Sicherungen"_s));
     BackupModel backups(backupStore, settings);
-    QString startupError;
-    if (!dataDir.mkpath(u"."_s))
+    if (!startupError.isEmpty())
+        qWarning() << startupError;
+    else if (!dataDir.mkpath(u"."_s))
         startupError = u"Der Ordner %1 kann nicht angelegt werden."_s.arg(dataDir.path());
     else if (!backupStore.open())
         startupError = backupStore.errorString();
@@ -113,6 +143,7 @@ int main(int argc, char *argv[])
         {u"tenancies"_s, QVariant::fromValue(&tenancies)},
         {u"statements"_s, QVariant::fromValue(&statements)},
         {u"billing"_s, QVariant::fromValue(&billing)},
+        {u"conflicts"_s, QVariant::fromValue(&conflicts)},
         {u"landlord"_s, QVariant::fromValue(&landlord)},
         {u"letters"_s, QVariant::fromValue(&letters)},
         {u"backups"_s, QVariant::fromValue(&backups)},
@@ -120,7 +151,7 @@ int main(int argc, char *argv[])
         {u"startupError"_s, startupError},
         {u"settingsFile"_s, QUrl::fromLocalFile(dataDir.filePath(u"einstellungen.ini"_s))},
     });
-    engine.loadFromModule("Nebenkosten", "Main");
+    engine.loadFromModule("Hausverwaltung", "Main");
     if (engine.rootObjects().isEmpty())
         return 1;
 

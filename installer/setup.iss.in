@@ -2,17 +2,17 @@
 ; Die AppId nie aendern, sonst erkennt Windows Updates nicht mehr als dasselbe Programm.
 [Setup]
 AppId={{7E1B0F52-3C0B-4D0E-9C0F-5A6D4B1E2F73}
-AppName=Nebenkostenabrechnung
+AppName=Hausverwaltung
 AppVersion=@PROJECT_VERSION@
-DefaultDirName={autopf}\Nebenkostenabrechnung
+DefaultDirName={autopf}\Hausverwaltung
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=@CMAKE_BINARY_DIR@/installer
-OutputBaseFilename=Nebenkostenabrechnung-Setup-@PROJECT_VERSION@
+OutputBaseFilename=Hausverwaltung-Setup-@PROJECT_VERSION@
 SetupIconFile=@CMAKE_SOURCE_DIR@/assets/logo/logo.ico
-UninstallDisplayIcon={app}\bin\nebenkosten.exe
+UninstallDisplayIcon={app}\bin\hausverwaltung.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -30,8 +30,8 @@ Type: filesandordirs; Name: "{app}\qml"
 Source: "@CMAKE_BINARY_DIR@/dist/*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Nebenkostenabrechnung"; Filename: "{app}\bin\nebenkosten.exe"
-Name: "{autodesktop}\Nebenkostenabrechnung"; Filename: "{app}\bin\nebenkosten.exe"
+Name: "{autoprograms}\Hausverwaltung"; Filename: "{app}\bin\hausverwaltung.exe"
+Name: "{autodesktop}\Hausverwaltung"; Filename: "{app}\bin\hausverwaltung.exe"
 
 [Run]
-Filename: "{app}\bin\nebenkosten.exe"; Description: "{cm:LaunchProgram,Nebenkostenabrechnung}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\bin\hausverwaltung.exe"; Description: "{cm:LaunchProgram,Hausverwaltung}"; Flags: nowait postinstall skipifsilent

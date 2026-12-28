@@ -22,6 +22,7 @@ FormPage {
         id: areaField
         Layout.fillWidth: true
         label: "Wohnfläche in m²"
+        kind: InputRule.Area
         hint: "z. B. 72,50"
         text: form.initial.area ?? ""
         onEdited: form.edited()

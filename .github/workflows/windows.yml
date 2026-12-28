@@ -47,7 +47,7 @@ jobs:
           $env:PATH = "C:\Windows\System32;C:\Windows"
           Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
           $arguments = "--data-dir `"$env:RUNNER_TEMP\daten`" --screenshot `"$PWD\bilder`""
-          $process = Start-Process "$dist\bin\nebenkosten.exe" $arguments -PassThru
+          $process = Start-Process "$dist\bin\hausverwaltung.exe" $arguments -PassThru
           if (-not $process.WaitForExit(60000)) { $process.Kill(); throw "Programm reagiert nicht" }
           if ($process.ExitCode -ne 0) { throw "Programm startet nicht fehlerfrei ($($process.ExitCode))" }
 

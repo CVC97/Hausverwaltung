@@ -181,7 +181,7 @@ private slots:
         QDir().mkpath(m_store->folder());
         const QDir folder(m_store->folder());
         const auto add = [&folder](const QDateTime &time) {
-            write(folder.filePath(u"Nebenkosten-Sicherung %1.sqlite"_s
+            write(folder.filePath(u"Hausverwaltung-Sicherung %1.sqlite"_s
                                       .arg(time.toString(u"yyyy-MM-dd HH-mm-ss"_s))), "x");
         };
         // Zwei Winter mit je 25 Tagen Arbeit, dazwischen Pause.

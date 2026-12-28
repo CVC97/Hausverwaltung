@@ -16,7 +16,32 @@ QVariant endValue(const Tenancy &tenancy)
     return tenancy.end ? QVariant(tenancy.end->toString(Qt::ISODate)) : QVariant();
 }
 
+QDate monthOf(const QDate &day)
+{
+    return QDate(day.year(), day.month(), 1);
+}
+
+QVariant toVariant(const std::optional<qint64> &value)
+{
+    return value ? QVariant(*value) : QVariant();
+}
+
+std::optional<qint64> number(const QSqlQuery &query, int column)
+{
+    return query.isNull(column) ? std::nullopt : std::optional(query.value(column).toLongLong());
+}
+
 } // namespace
+
+const Payment *Tenancy::paymentAt(const QDate &day) const
+{
+    const Payment *current = nullptr;
+    for (const Payment &payment : payments) {
+        if (!payment.from.isValid() || payment.from <= day)
+            current = &payment;
+    }
+    return current;
+}
 
 std::optional<QList<Tenancy>> TenancyRepository::ofApartment(const QString &apartmentId)
 {
@@ -70,6 +95,21 @@ std::optional<QList<Tenancy>> TenancyRepository::select(const QString &condition
             tenancy.changes.append({QDate::fromString(query.value(0).toString(), Qt::ISODate),
                                     query.value(1).toInt()});
     }
+
+    query.prepare(QStringLiteral("SELECT from_month, rent_cents, garage_cents, ancillary_cents,"
+                                 " heating_cents FROM payment"
+                                 " WHERE tenancy_id = ? ORDER BY from_month"));
+    for (Tenancy &tenancy : tenancies) {
+        query.bindValue(0, tenancy.id);
+        if (!query.exec()) {
+            m_error = query.lastError().text();
+            return std::nullopt;
+        }
+        while (query.next())
+            tenancy.payments.append({QDate::fromString(query.value(0).toString(), Qt::ISODate),
+                                     number(query, 1), number(query, 2), number(query, 3),
+                                     number(query, 4)});
+    }
     return tenancies;
 }
 
@@ -89,12 +129,14 @@ bool TenancyRepository::save(Tenancy &tenancy)
     }
     std::sort(tenancy.changes.begin(), tenancy.changes.end(),
               [](const PersonChange &a, const PersonChange &b) { return a.from < b.from; });
+    std::sort(tenancy.payments.begin(), tenancy.payments.end(), // ein ungültiges Datum ist kleiner
+              [](const Payment &a, const Payment &b) { return a.from < b.from; });
     if (tenancy.street.trimmed().isEmpty() != tenancy.town.trimmed().isEmpty()) {
         m_error = QStringLiteral("Zur Postanschrift gehören Straße und Ort. Bitte beides eingeben "
                                  "oder beides leer lassen.");
         return false;
     }
-    if (!checkPersons(tenancy) || !checkOverlap(tenancy))
+    if (!checkPersons(tenancy) || !checkPayments(tenancy) || !checkOverlap(tenancy))
         return false;
 
     const bool isNew = tenancy.id.isEmpty();
@@ -161,6 +203,70 @@ bool TenancyRepository::write(const Tenancy &tenancy, const QString &id, bool is
             m_error = query.lastError().text();
             return false;
         }
+    }
+
+    query.prepare(QStringLiteral("DELETE FROM payment WHERE tenancy_id = ?"));
+    query.addBindValue(id);
+    if (!query.exec()) {
+        m_error = query.lastError().text();
+        return false;
+    }
+    for (const Payment &payment : tenancy.payments) {
+        query.prepare(QStringLiteral(
+            "INSERT INTO payment (tenancy_id, from_month, rent_cents, garage_cents,"
+            " ancillary_cents, heating_cents) VALUES (?, ?, ?, ?, ?, ?)"));
+        query.addBindValue(id);
+        query.addBindValue(Format::cleaned(payment.from.toString(Qt::ISODate)));
+        query.addBindValue(toVariant(payment.rentCents));
+        query.addBindValue(toVariant(payment.garageCents));
+        query.addBindValue(toVariant(payment.ancillaryCents));
+        query.addBindValue(toVariant(payment.heatingCents));
+        if (!query.exec()) {
+            m_error = query.lastError().text();
+            return false;
+        }
+    }
+    return true;
+}
+
+bool TenancyRepository::checkPayments(const Tenancy &tenancy)
+{
+    QDate previous;
+    for (const Payment &payment : tenancy.payments) {
+        const bool later = payment.from.isValid();
+        const QString when = later ? QStringLiteral("ab %1").arg(Format::month(payment.from))
+                                   : QStringLiteral("ab dem Einzug");
+        if (later && payment.from == previous) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Für %1 sind zwei Änderungen "
+                                     "eingetragen.").arg(Format::month(payment.from));
+            return false;
+        }
+        if (later && payment.from <= monthOf(tenancy.start)) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Die Änderung %1 liegt nicht nach dem "
+                                     "Einzugsmonat. Bitte prüfen.").arg(when);
+            return false;
+        }
+        if (later && tenancy.end && payment.from > *tenancy.end) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Die Änderung %1 liegt nach dem "
+                                     "Auszug. Bitte prüfen.").arg(when);
+            return false;
+        }
+        if (later && payment.isEmpty()) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Bitte die Beträge %1 eintragen.")
+                          .arg(when);
+            return false;
+        }
+        if (payment.heatingCents && !payment.ancillaryCents) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Bitte %1 auch die gesamten "
+                                     "Nebenkosten eintragen.").arg(when);
+            return false;
+        }
+        if (payment.heatingCents && *payment.heatingCents > *payment.ancillaryCents) {
+            m_error = QStringLiteral("Monatliche Zahlungen: Die Heizkosten %1 sind höher als die "
+                                     "gesamten Nebenkosten. Bitte prüfen.").arg(when);
+            return false;
+        }
+        previous = payment.from;
     }
     return true;
 }

@@ -8,11 +8,15 @@ Rectangle {
 
     property bool canGoBack: false
     property bool canGoForward: false
+    property bool dataEnabled: true
+    property bool conflictsEnabled: true
+    property int conflictCount: 0 // offene Konflikte
     property bool landlordEnabled: true
     property bool dataAttention: false // Hinweis zur Datensicherung
 
     signal backRequested()
     signal forwardRequested()
+    signal conflictsRequested()
     signal dataRequested()
     signal landlordRequested()
     signal themeToggled()
@@ -42,7 +46,7 @@ Rectangle {
                 anchors.left: logo.right
                 anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Nebenkostenabrechnung"
+                text: "Hausverwaltung"
                 color: Theme.text
                 font.pixelSize: 20
                 font.weight: Font.DemiBold
@@ -79,9 +83,40 @@ Rectangle {
         }
 
         IconButton {
+            id: conflictsButton
+            objectName: "conflictsButton"
+            symbol: "swords"
+            text: root.conflictCount > 0 ? "Konflikte: " + root.conflictCount + " offen"
+                                         : "Konflikte"
+            enabled: root.conflictsEnabled
+            onClicked: root.conflictsRequested()
+
+            // Beim Darüberfahren ist der Knopf selbst in der Akzentfarbe.
+            Rectangle {
+                objectName: "conflictBadge"
+                anchors.right: parent.right
+                anchors.top: parent.top
+                visible: root.conflictCount > 0
+                width: Math.max(height, badgeText.implicitWidth + 8)
+                height: 18
+                color: conflictsButton.accented ? Theme.textOnAccent : Theme.accent
+
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: root.conflictCount > 99 ? "99+" : root.conflictCount
+                    color: conflictsButton.accented ? "#2a2a2a" : Theme.textOnAccent
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+
+        IconButton {
             objectName: "dataButton"
-            symbol: "data"
+            symbol: "disk"
             text: "Daten sichern und übertragen"
+            enabled: root.dataEnabled
             onClicked: root.dataRequested()
 
             Rectangle {
@@ -101,6 +136,13 @@ Rectangle {
             text: "Vermieter und Brief"
             enabled: root.landlordEnabled
             onClicked: root.landlordRequested()
+        }
+
+        // Trennt Funktionen des Programms von der Ansicht.
+        Rectangle {
+            Layout.preferredWidth: 1
+            Layout.preferredHeight: 32
+            color: Theme.border
         }
 
         IconButton {

@@ -1,4 +1,4 @@
-# Nebenkostenabrechnung
+# Hausverwaltung
 
 Programm für private Vermieter, gebaut mit C++20, Qt 6.10 (QML) und SQLite.
 
@@ -7,7 +7,7 @@ Programm für private Vermieter, gebaut mit C++20, Qt 6.10 (QML) und SQLite.
 ```bash
 cmake --preset debug
 cmake --build --preset debug
-./build/debug/src/app/nebenkosten
+./build/debug/src/app/hausverwaltung
 ctest --preset debug
 ```
 

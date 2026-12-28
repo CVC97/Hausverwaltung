@@ -183,7 +183,7 @@ QUrl BackupModel::suggestedExport() const
 {
     const QDir documents(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
     return QUrl::fromLocalFile(documents.filePath(
-        u"Nebenkosten-Export %1.sqlite"_s.arg(QDate::currentDate().toString(Qt::ISODate))));
+        u"Hausverwaltung-Export %1.sqlite"_s.arg(QDate::currentDate().toString(Qt::ISODate))));
 }
 
 void BackupModel::exportTo(const QUrl &file)

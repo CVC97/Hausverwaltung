@@ -9,6 +9,50 @@ FormPage {
     // nur, wenn sich die Zahl der Zeilen ändert.
     property var changes: []
 
+    // Monatliche Zahlungen: ab dem Einzug und spätere Änderungen, ebenso.
+    property var payment: ({})
+    property var paymentChanges: []
+
+    // Die vier Beträge eines Monats in zwei gleich breiten Spalten.
+    component PaymentFields: GridLayout {
+        id: fields
+
+        property var values: ({})
+        property string prefix
+
+        signal changed(string key, string text)
+
+        Layout.fillWidth: true
+        columns: 2
+        columnSpacing: Theme.spacing
+        rowSpacing: 20
+        uniformCellWidths: true
+
+        Repeater {
+            model: [{ key: "rent", label: "Kaltmiete", hint: "" },
+                    { key: "garage", label: "Garage", hint: "falls vorhanden" },
+                    { key: "ancillary", label: "Nebenkosten", hint: "zusammen" },
+                    { key: "heating", label: "davon Heizkosten", hint: "" }]
+
+            AppTextField {
+                required property var modelData
+
+                objectName: fields.prefix + modelData.key
+                Layout.fillWidth: true
+                label: modelData.label
+                hint: modelData.hint
+                kind: InputRule.Money
+                text: fields.values[modelData.key] ?? ""
+                onEdited: fields.changed(modelData.key, text)
+                onAccepted: form.save()
+            }
+        }
+    }
+
+    component PaymentChange: ColumnLayout {
+        property Item monthInput
+    }
+
     component ChangeRow: RowLayout {
         property Item dateInput
     }
@@ -17,12 +61,15 @@ FormPage {
     collect: () => ({
         tenant: tenantField.text, start: startField.text, end: endField.text,
         persons: personsField.text, changes: changes,
+        payment: payment, paymentChanges: paymentChanges,
         salutation: salutationBox.currentValue, street: streetField.text, town: townField.text
     })
 
     Component.onCompleted: {
         changes = (initial.changes ?? []).map(change =>
             ({ from: change.from, persons: change.persons }))
+        payment = Object.assign({}, initial.payment)
+        paymentChanges = (initial.paymentChanges ?? []).map(change => Object.assign({}, change))
         tenantField.input.forceActiveFocus()
     }
 
@@ -68,6 +115,7 @@ FormPage {
         objectName: "startField"
         Layout.fillWidth: true
         label: "Einzug"
+        kind: InputRule.Date
         hint: "z. B. 01.04.2024"
         text: form.initial.start ?? ""
         onEdited: form.edited()
@@ -79,6 +127,7 @@ FormPage {
         objectName: "endField"
         Layout.fillWidth: true
         label: "Auszug"
+        kind: InputRule.Date
         hint: "leer lassen, solange der Mieter hier wohnt"
         text: form.initial.end ?? ""
         onEdited: form.edited()
@@ -90,6 +139,7 @@ FormPage {
         objectName: "personsField"
         Layout.fillWidth: true
         label: "Personen beim Einzug"
+        kind: InputRule.Count
         hint: "z. B. 2"
         text: form.initial.persons ?? ""
         onEdited: form.edited()
@@ -135,6 +185,7 @@ FormPage {
                     objectName: "changeFrom" + changeRow.index
                     Layout.fillWidth: true
                     label: changeRow.index === 0 ? "Ab" : ""
+                    kind: InputRule.Date
                     description: "Ab"
                     hint: "z. B. 01.06.2025"
                     text: changeRow.modelData.from
@@ -149,6 +200,7 @@ FormPage {
                     objectName: "changePersons" + changeRow.index
                     Layout.preferredWidth: 200
                     label: changeRow.index === 0 ? "Personen insgesamt" : ""
+                    kind: InputRule.Count
                     description: "Personen insgesamt"
                     text: changeRow.modelData.persons
                     onEdited: {
@@ -169,6 +221,99 @@ FormPage {
                         form.changes = remaining
                         form.edited()
                     }
+                }
+            }
+        }
+    }
+
+    FormSection {
+        title: "Monatliche Zahlungen"
+        hint: "Die vereinbarten Beträge in € ab dem Einzug. Was von den Nebenkosten nicht "
+              + "Heizkosten sind, zählt als Betriebskosten. Ändert sich später etwas, z. B. durch "
+              + "eine Mieterhöhung, tragen Sie es hier über das Plus ein."
+        actionText: "Geänderte Beträge eintragen"
+        onActionRequested: {
+            // Meist ändert sich nur ein Betrag, deshalb stehen die bisherigen schon da.
+            const last = form.paymentChanges[form.paymentChanges.length - 1] ?? form.payment
+            form.paymentChanges = form.paymentChanges.concat([
+                Object.assign({}, last, { from: "" })])
+            form.edited()
+            const row = paymentRows.itemAt(paymentRows.count - 1) as PaymentChange
+            row?.monthInput.forceActiveFocus()
+        }
+    }
+
+    PaymentFields {
+        prefix: "payment_"
+        values: form.payment
+        onChanged: (key, text) => {
+            form.payment[key] = text
+            form.edited()
+        }
+    }
+
+    Repeater {
+        id: paymentRows
+
+        model: form.paymentChanges
+
+        PaymentChange {
+            id: paymentChange
+
+            required property int index
+            required property var modelData
+
+            Layout.fillWidth: true
+            Layout.topMargin: 24
+            spacing: 20
+            monthInput: monthField.input
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spacing
+                uniformCellSizes: true
+
+                AppTextField {
+                    id: monthField
+                    objectName: "paymentFrom" + paymentChange.index
+                    Layout.fillWidth: true
+                    label: "Geändert ab Monat"
+                    hint: "z. B. 11.2026"
+                    kind: InputRule.Month
+                    text: paymentChange.modelData.from
+                    onEdited: {
+                        form.paymentChanges[paymentChange.index].from = text
+                        form.edited()
+                    }
+                    onAccepted: form.save()
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    IconButton {
+                        objectName: "paymentRemove" + paymentChange.index
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        symbol: "remove"
+                        text: "Änderung entfernen"
+                        onClicked: {
+                            const remaining = form.paymentChanges.slice()
+                            remaining.splice(paymentChange.index, 1)
+                            form.paymentChanges = remaining
+                            form.edited()
+                        }
+                    }
+                }
+            }
+
+            PaymentFields {
+                prefix: "payment" + paymentChange.index + "_"
+                values: paymentChange.modelData
+                onChanged: (key, text) => {
+                    form.paymentChanges[paymentChange.index][key] = text
+                    form.edited()
                 }
             }
         }

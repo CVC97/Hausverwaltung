@@ -52,6 +52,21 @@ std::optional<int> currentPersons(const Tenancy &tenancy)
     return persons;
 }
 
+QString moneyText(const std::optional<qint64> &cents)
+{
+    return cents ? Format::money(*cents) : QString();
+}
+
+// Was der Mieter zurzeit im Monat zahlt, vor dem Einzug und nach dem Auszug das nächstliegende.
+QString paymentText(const Tenancy &tenancy)
+{
+    const QDate today = QDate::currentDate();
+    const Payment *payment = tenancy.paymentAt(
+        std::max(tenancy.start, std::min(tenancy.end.value_or(today), today)));
+    return payment && payment->totalCents() > 0
+        ? Format::money(payment->totalCents()) + u" € im Monat"_s : QString();
+}
+
 std::optional<int> parsePersons(const QString &text)
 {
     bool ok = false;
@@ -292,11 +307,28 @@ QVariantMap TenancyModel::values(const QString &id) const
     QString summary = period(*tenancy);
     if (const auto persons = currentPersons(*tenancy))
         summary += u"  ·  "_s + personsText(*persons);
+    if (const QString payment = paymentText(*tenancy); !payment.isEmpty())
+        summary += u"  ·  "_s + payment;
+    QVariantMap firstPayment; // ab dem Einzug
+    QVariantList laterPayments;
+    for (const Payment &payment : tenancy->payments) {
+        const QVariantMap map{{u"from"_s, Format::month(payment.from)},
+                              {u"rent"_s, moneyText(payment.rentCents)},
+                              {u"garage"_s, moneyText(payment.garageCents)},
+                              {u"ancillary"_s, moneyText(payment.ancillaryCents)},
+                              {u"heating"_s, moneyText(payment.heatingCents)}};
+        if (payment.from.isValid())
+            laterPayments.append(map);
+        else
+            firstPayment = map;
+    }
     return {{u"id"_s, tenancy->id},
             {u"tenant"_s, tenancy->tenant},
             {u"summary"_s, summary},
             {u"persons"_s, tenancy->persons ? QString::number(*tenancy->persons) : QString()},
             {u"changes"_s, changes},
+            {u"payment"_s, firstPayment},
+            {u"paymentChanges"_s, laterPayments},
             {u"salutation"_s, tenancy->salutation},
             {u"street"_s, tenancy->street},
             {u"town"_s, tenancy->town},
@@ -354,6 +386,43 @@ QString TenancyModel::save(const QVariantMap &values)
             return {};
         }
         tenancy.changes.append({*date, *number});
+    }
+    const auto addPayment = [&](const QVariantMap &map, bool later) {
+        Payment payment;
+        const std::pair<QString, std::optional<qint64> *> fields[] = {
+            {u"rent"_s, &payment.rentCents}, {u"garage"_s, &payment.garageCents},
+            {u"ancillary"_s, &payment.ancillaryCents}, {u"heating"_s, &payment.heatingCents}};
+        for (const auto &[key, cents] : fields) {
+            const QString text = map.value(key).toString().trimmed();
+            if (text.isEmpty())
+                continue;
+            *cents = Format::parseMoney(text);
+            if (!*cents) {
+                setError(u"Monatliche Zahlungen: „%1“ ist kein gültiger Betrag. "
+                         "Beispiel: 610,00"_s.arg(text));
+                return false;
+            }
+        }
+        if (later) {
+            const QString from = map.value(u"from"_s).toString().trimmed();
+            const auto month = Format::parseMonth(from);
+            if (!month) {
+                setError(u"Monatliche Zahlungen: Bitte bei jeder Änderung den Monat eingeben, ab "
+                         "dem sie gilt. Beispiel: 11.2026"_s);
+                return false;
+            }
+            payment.from = *month;
+        }
+        if (later || !payment.isEmpty())
+            tenancy.payments.append(payment);
+        return true;
+    };
+    if (!addPayment(values.value(u"payment"_s).toMap(), false))
+        return {};
+    const QVariantList paymentChanges = values.value(u"paymentChanges"_s).toList();
+    for (const QVariant &entry : paymentChanges) {
+        if (!addPayment(entry.toMap(), true))
+            return {};
     }
     if (!m_repository.save(tenancy)) {
         setError(m_repository.errorString());

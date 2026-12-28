@@ -11,6 +11,7 @@ Window {
     required property var tenancies
     required property var statements
     required property var billing
+    required property var conflicts
     required property var landlord
     required property var letters
     required property var backups
@@ -29,6 +30,7 @@ Window {
     property var house: ({})
     property var apartment: ({})
     property var tenancy: ({})
+    property bool inConflicts: false
     property var years: [] // Abrechnungen des Hauses oder des Mieters
     property string statementId // geöffnete Abrechnung
     readonly property string year: years.find(entry => entry.id === statementId)?.text ?? ""
@@ -48,6 +50,8 @@ Window {
             result.push({ text: tenancy.tenant, place: at(house.id, apartment.id, tenancy.id) })
         else if (year.length > 0)
             result.push({ text: "Abrechnung " + year, place: at(house.id, "", "", statementId) })
+        if (inConflicts)
+            result.push({ text: "Konflikte", place: atConflicts() })
         if (onForm)
             result.push({ text: formTitle })
         return result
@@ -58,12 +62,18 @@ Window {
     // Ein Ort: die Übersicht (alles leer), ein Haus, eine Wohnung, ein Mieter oder die
     // Abrechnung eines Hauses. Bei einem Mieter wählt statementId das Jahr; leer = das neueste.
     function at(houseId = "", apartmentId = "", tenancyId = "", statementId = ""): var {
-        return { houseId, apartmentId, tenancyId, statementId }
+        return { houseId, apartmentId, tenancyId, statementId, conflicts: false }
+    }
+
+    // Die Liste der Konflikte gehört zu keinem Haus.
+    function atConflicts(): var {
+        return Object.assign(at(), { conflicts: true })
     }
 
     function samePlace(a: var, b: var): bool {
         return a.houseId === b.houseId && a.apartmentId === b.apartmentId
                 && a.tenancyId === b.tenancyId && a.statementId === b.statementId
+                && a.conflicts === b.conflicts
     }
 
     function visit(target: var) {
@@ -83,7 +93,7 @@ Window {
         const here = history[position]
         select(here)
         onForm = false
-        load(here.tenancyId ? tenancyPage : here.apartmentId ? apartmentPage
+        load(here.conflicts ? conflictsPage : here.tenancyId ? tenancyPage : here.apartmentId ? apartmentPage
              : here.statementId ? statementPage : here.houseId ? housePage : housesPage)
     }
 
@@ -128,6 +138,8 @@ Window {
     function select(target: var) {
         letters.reset()
         houses.load()
+        conflicts.load()
+        inConflicts = target.conflicts
         if (target.houseId) {
             apartments.load(target.houseId)
             statements.load(target.houseId)
@@ -328,7 +340,7 @@ Window {
     minimumWidth: 1000
     minimumHeight: 560
     visible: true
-    title: "Nebenkostenabrechnung"
+    title: "Hausverwaltung"
     color: Theme.background
 
     Component.onCompleted: showPlace()
@@ -375,6 +387,13 @@ Window {
             onBackRequested: window.leave(window.goBack)
             onForwardRequested: window.goForward()
             dataAttention: window.backups.reminder.length > 0
+            conflictsEnabled: window.startupError.length === 0
+            conflictCount: window.conflicts.openCount
+            onConflictsRequested:
+                window.leave(() => window.visit(window.atConflicts()))
+            // Eine Diskette heißt für viele „Speichern“. Solange Eingaben offen sind, ist sie
+            // deshalb gesperrt, sonst käme statt dessen die Frage, ob man sie verwerfen will.
+            dataEnabled: !((page.item as FormPage)?.dirty ?? false)
             onDataRequested: window.leave(window.showData)
             landlordEnabled: window.startupError.length === 0
             onLandlordRequested: window.leave(window.editLandlord)
@@ -597,6 +616,18 @@ Window {
                 if (file.toString().length > 0)
                     Qt.openUrlExternally(file)
             }
+        }
+    }
+
+    Component {
+        id: conflictsPage
+
+        ConflictsPage {
+            model: window.conflicts
+            onUpRequested: window.visit(window.at())
+            onOpened: conflict =>
+                window.visit(window.at(conflict.houseId, conflict.apartmentId,
+                                       conflict.tenancyId, conflict.statementId))
         }
     }
 

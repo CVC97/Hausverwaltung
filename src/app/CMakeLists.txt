@@ -1,6 +1,8 @@
-qt_add_executable(nebenkosten
+qt_add_executable(hausverwaltung
     main.cpp
     BackupModel.h BackupModel.cpp
+    ConflictModel.h ConflictModel.cpp
+    InputRule.h InputRule.cpp
     ListModel.h ListModel.cpp
     Models.h Models.cpp
     StatementModels.h StatementModels.cpp
@@ -24,6 +26,7 @@ set(qml_files
     qml/ChoiceButton.qml
     qml/ChoiceRow.qml
     qml/ConfirmDialog.qml
+    qml/ConflictsPage.qml
     qml/ContextMenu.qml
     qml/DataPage.qml
     qml/ErrorNote.qml
@@ -54,12 +57,12 @@ foreach(file IN LISTS qml_files)
     set_source_files_properties("${file}" PROPERTIES QT_RESOURCE_ALIAS "${name}")
 endforeach()
 
-qt_add_qml_module(nebenkosten
-    URI Nebenkosten
+qt_add_qml_module(hausverwaltung
+    URI Hausverwaltung
     QML_FILES ${qml_files}
 )
 
-qt_add_resources(nebenkosten fonts
+qt_add_resources(hausverwaltung fonts
     PREFIX /fonts
     BASE "${PROJECT_SOURCE_DIR}/assets/fonts"
     FILES
@@ -67,30 +70,30 @@ qt_add_resources(nebenkosten fonts
         "${PROJECT_SOURCE_DIR}/assets/fonts/Inter-SemiBold.otf"
 )
 
-qt_add_resources(nebenkosten logo
+qt_add_resources(hausverwaltung logo
     PREFIX /logo
     BASE "${PROJECT_SOURCE_DIR}/assets/logo"
     FILES "${PROJECT_SOURCE_DIR}/assets/logo/logo.png"
 )
 
 if(WIN32)
-    target_sources(nebenkosten PRIVATE app.rc) # Symbol der .exe-Datei
+    target_sources(hausverwaltung PRIVATE app.rc) # Symbol der .exe-Datei
 endif()
 
-target_compile_definitions(nebenkosten PRIVATE APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(nebenkosten PRIVATE core qrcodegen Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
-set_target_properties(nebenkosten PROPERTIES WIN32_EXECUTABLE TRUE)
+target_compile_definitions(hausverwaltung PRIVATE APP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(hausverwaltung PRIVATE core qrcodegen Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
+set_target_properties(hausverwaltung PROPERTIES WIN32_EXECUTABLE TRUE)
 if(NOT WIN32)
     # Der Scan wird nur für den Windows-Installer gebraucht und erzeugt sonst Fehlalarme.
-    set_target_properties(nebenkosten PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
+    set_target_properties(hausverwaltung PROPERTIES QT_QML_MODULE_NO_IMPORT_SCAN TRUE)
 endif()
 
-install(TARGETS nebenkosten RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(TARGETS hausverwaltung RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
 if(WIN32)
     # Legt alle benötigten Qt- und Laufzeit-Dateien neben das Programm.
     qt_generate_deploy_qml_app_script(
-        TARGET nebenkosten
+        TARGET hausverwaltung
         OUTPUT_SCRIPT deploy_script
         NO_COMPILER_RUNTIME
         # Gebraucht wird nur SQLite. Die anderen Treiber verlangen fremde Datenbank-Programme.

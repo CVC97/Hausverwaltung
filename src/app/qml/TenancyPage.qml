@@ -145,6 +145,7 @@ Item {
                     Layout.fillWidth: true
                     visible: root.statementId.length > 0
                     title: "Vorauszahlung Betriebskosten"
+                    subtitle: root.billing.operatingNote ?? ""
                     amount: root.billing.operatingPrepaid ?? ""
                 }
 
@@ -152,6 +153,7 @@ Item {
                     Layout.fillWidth: true
                     visible: root.statementId.length > 0
                     title: "Vorauszahlung Heizkosten"
+                    subtitle: root.billing.heatingNote ?? ""
                     amount: root.billing.heatingPrepaid ?? ""
                 }
 

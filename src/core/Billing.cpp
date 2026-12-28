@@ -77,6 +77,27 @@ bool Billing::inYear(const Tenancy &tenancy, int year)
         && (!tenancy.end || *tenancy.end >= QDate(year, 1, 1));
 }
 
+std::optional<Billing::Prepaid> Billing::agreedPrepaid(const Tenancy &tenancy, int year)
+{
+    if (!inYear(tenancy, year))
+        return std::nullopt;
+    const QDate from = std::max(tenancy.start, QDate(year, 1, 1));
+    const QDate to = std::min(tenancy.end.value_or(QDate(year, 12, 31)), QDate(year, 12, 31));
+    Prepaid sum;
+    for (int month = from.month(); month <= to.month(); ++month) {
+        const Payment *payment = tenancy.paymentAt(QDate(year, month, 1));
+        if (!payment || !payment->ancillaryCents)
+            return std::nullopt;
+        // Ohne Nebenkosten gibt es nichts aufzuteilen.
+        if (!payment->heatingCents && *payment->ancillaryCents != 0)
+            return std::nullopt;
+        const qint64 heating = payment->heatingCents.value_or(0);
+        sum.heatingCents += heating;
+        sum.operatingCents += *payment->ancillaryCents - heating;
+    }
+    return sum;
+}
+
 Billing::Result Billing::calculate(const Statement &statement, const QList<Apartment> &apartments,
                                    const QList<Tenancy> &tenancies)
 {
@@ -125,8 +146,13 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             allPersonDays += personDays(share);
             if (!tenancy.persons)
                 withoutPersons.append(tenancy.tenant);
+            share.agreed = agreedPrepaid(tenancy, statement.year);
             share.operatingPrepaidCents = values.operatingPrepaidCents;
             share.heatingPrepaidCents = values.heatingPrepaidCents;
+            if (share.agreed && !share.operatingPrepaidCents)
+                share.operatingPrepaidCents = share.agreed->operatingCents;
+            if (share.agreed && !share.heatingPrepaidCents)
+                share.heatingPrepaidCents = share.agreed->heatingCents;
             if (!share.operatingPrepaidCents || !share.heatingPrepaidCents)
                 withoutPrepaid.append(tenancy.tenant);
             heatingSum += values.heatingCents.value_or(0);

@@ -28,6 +28,16 @@ QString Format::date(const QDate &date)
     return date.toString(QStringLiteral("dd.MM.yyyy"));
 }
 
+std::optional<QDate> Format::parseMonth(const QString &text)
+{
+    return parseDate(QStringLiteral("1.") + text.trimmed());
+}
+
+QString Format::month(const QDate &day)
+{
+    return day.toString(QStringLiteral("MM.yyyy"));
+}
+
 std::optional<int> Format::parseArea(const QString &text)
 {
     static const QRegularExpression pattern(

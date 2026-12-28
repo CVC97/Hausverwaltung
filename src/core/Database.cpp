@@ -121,6 +121,31 @@ const QList<QStringList> &migrations()
             QStringLiteral("ALTER TABLE landlord ADD COLUMN explanation INTEGER NOT NULL DEFAULT 0"),
             QStringLiteral("ALTER TABLE landlord ADD COLUMN payment_days INTEGER NOT NULL DEFAULT 14"),
         },
+        {
+            // Vereinbarte Monatsbeträge in Cent, gültig ab from_month (JJJJ-MM-01); leer = ab
+            // dem Einzug. ancillary_cents sind die ganzen Nebenkosten, heating_cents der Anteil
+            // für Heizkosten darin. NULL = nicht eingetragen.
+            QStringLiteral("CREATE TABLE payment ("
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " from_month TEXT NOT NULL,"
+                           " rent_cents INTEGER,"
+                           " garage_cents INTEGER,"
+                           " ancillary_cents INTEGER,"
+                           " heating_cents INTEGER,"
+                           " PRIMARY KEY (tenancy_id, from_month))"),
+            // Bestätigte Abweichungen, siehe DeviationRepository. Gespeichert sind die Beträge,
+            // für die die Bestätigung gilt.
+            QStringLiteral("CREATE TABLE cleared_deviation ("
+                           " statement_id TEXT NOT NULL REFERENCES statement(id) ON DELETE CASCADE,"
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " operating_cents INTEGER,"
+                           " heating_cents INTEGER,"
+                           " agreed_operating_cents INTEGER NOT NULL,"
+                           " agreed_heating_cents INTEGER NOT NULL,"
+                           " PRIMARY KEY (statement_id, tenancy_id))"),
+            QStringLiteral("CREATE INDEX cleared_deviation_tenancy"
+                           " ON cleared_deviation(tenancy_id)"),
+        },
     };
     return list;
 }

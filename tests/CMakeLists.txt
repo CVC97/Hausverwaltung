@@ -31,15 +31,24 @@ target_include_directories(tst_letter PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
 target_link_libraries(tst_letter PRIVATE core qrcodegen Qt6::Gui Qt6::Test)
 add_test(NAME letter COMMAND tst_letter)
 
+qt_add_executable(tst_input
+    tst_input.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/InputRule.h"
+    "${PROJECT_SOURCE_DIR}/src/app/InputRule.cpp"
+)
+target_include_directories(tst_input PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_link_libraries(tst_input PRIVATE core Qt6::Quick Qt6::Test)
+add_test(NAME input COMMAND tst_input)
+
 # Startet das echte Programm mit leerem Datenordner und prüft, ob die Oberfläche lädt.
 add_test(NAME app_starts
-    COMMAND nebenkosten
+    COMMAND hausverwaltung
         --data-dir "${CMAKE_CURRENT_BINARY_DIR}/daten"
         --screenshot "${CMAKE_CURRENT_BINARY_DIR}/bilder"
 )
 set_tests_properties(app_starts PROPERTIES TIMEOUT 60)
 if(UNIX AND NOT APPLE)
-    set_tests_properties(letter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(letter input PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(app_starts PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

@@ -51,7 +51,7 @@ ScrollPage {
         title: "Daten exportieren"
         fileMode: FileDialog.SaveFile
         defaultSuffix: "sqlite"
-        nameFilters: ["Daten der Nebenkostenabrechnung (*.sqlite)"]
+        nameFilters: ["Daten der Hausverwaltung (*.sqlite)"]
         onAccepted: root.model.exportTo(selectedFile)
     }
 
@@ -59,7 +59,7 @@ ScrollPage {
         id: importDialog
         title: "Daten importieren"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Daten der Nebenkostenabrechnung (*.sqlite)"]
+        nameFilters: ["Daten der Hausverwaltung (*.sqlite)"]
         onAccepted: root.restoreRequested(root.model.localPath(selectedFile))
     }
 

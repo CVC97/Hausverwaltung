@@ -27,7 +27,9 @@ public:
     Q_INVOKABLE QVariantMap values(const QString &id);
     // Vorschlag für eine neue Abrechnung: Posten und Schlüssel wie im letzten Jahr.
     Q_INVOKABLE QVariantMap defaults();
-    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, tenant, place, persons }.
+    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, tenant, place, persons,
+    // operatingPrepaid, heatingPrepaid }. Die Vorauszahlungen ergeben sich aus den
+    // Monatsbeträgen und sind leer, wenn es keine gibt.
     Q_INVOKABLE QVariantList tenants(const QString &year);
     // Verteilungsschlüssel zur Auswahl, als Liste von { value, text }.
     Q_INVOKABLE QVariantList keys() const;
@@ -61,7 +63,8 @@ public:
     Q_INVOKABLE bool load(const QString &statementId);
     Q_INVOKABLE QString apartmentOf(const QString &tenancyId) const;
     // Leer, wenn der Mieter in dem Jahr nicht hier gewohnt hat, sonst { period, lines, sum,
-    // complete, operatingPrepaid, heatingPrepaid, balanceTitle, balance }.
+    // complete, operatingPrepaid, heatingPrepaid, operatingNote, heatingNote, balanceTitle,
+    // balance }.
     // complete heißt: Posten und Vorauszahlungen sind vollständig.
     // lines ist eine Liste von { name, basis, amount, total }.
     Q_INVOKABLE QVariantMap ofTenancy(const QString &tenancyId) const;

@@ -1,6 +1,7 @@
 #include "ApartmentRepository.h"
 #include "Billing.h"
 #include "Database.h"
+#include "DeviationRepository.h"
 #include "Format.h"
 #include "HouseRepository.h"
 #include "LandlordRepository.h"
@@ -206,6 +207,15 @@ private slots:
         for (const QString &bad : {u""_s, u"29.02.2023"_s, u"1.4.24"_s, u"2024-04-01"_s, u"1.4."_s})
             QVERIFY2(!Format::parseDate(bad), qPrintable(bad));
         QCOMPARE(Format::date({2024, 4, 1}), u"01.04.2024"_s);
+    }
+
+    void parseMonth()
+    {
+        QCOMPARE(Format::parseMonth(u"11.2026"_s), std::optional(QDate(2026, 11, 1)));
+        QCOMPARE(Format::parseMonth(u" 1.2026 "_s), std::optional(QDate(2026, 1, 1)));
+        for (const QString &bad : {u""_s, u"13.2026"_s, u"2026"_s, u"01.11.2026"_s, u"11.26"_s})
+            QVERIFY2(!Format::parseMonth(bad), qPrintable(bad));
+        QCOMPARE(Format::month(QDate(2026, 1, 31)), u"01.2026"_s);
     }
 
     void parseArea()
@@ -462,6 +472,121 @@ private slots:
         QCOMPARE(result.shares.at(0).spans.at(0).persons, 9);
     }
 
+    void monthlyPaymentsAddUpToTheYear()
+    {
+        Tenancy tenancy{{}, {}, u"A"_s, {2025, 1, 1}, QDate(2025, 3, 31)};
+        QVERIFY(!Billing::agreedPrepaid(tenancy, 2025)); // nichts eingetragen
+        // Drei Monate mit je 65 € und 70 €.
+        tenancy.payments = {{{}, 61000, {}, 13500, 7000}};
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2025)->operatingCents, 19500);
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2025)->heatingCents, 21000);
+        QVERIFY(!Billing::agreedPrepaid(tenancy, 2024));
+        QVERIFY(!Billing::agreedPrepaid(tenancy, 2026));
+
+        // Angefangene Monate zählen voll, Änderungen ab ihrem Monat.
+        tenancy.start = QDate(2024, 3, 20);
+        tenancy.end.reset();
+        tenancy.payments = {{{}, {}, {}, 10000, 4000}, {{2025, 11, 1}, {}, {}, 12000, 5000}};
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2024)->heatingCents, 40000);
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2025)->heatingCents, 50000);
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2025)->operatingCents, 10 * 6000 + 2 * 7000);
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2026)->heatingCents, 60000);
+
+        // Ohne Aufteilung oder mit einer Lücke lässt sich nichts berechnen.
+        tenancy.payments[0].heatingCents.reset();
+        QVERIFY(!Billing::agreedPrepaid(tenancy, 2025));
+        QVERIFY(Billing::agreedPrepaid(tenancy, 2026));
+        tenancy.payments.removeFirst();
+        QVERIFY(!Billing::agreedPrepaid(tenancy, 2025));
+        tenancy.payments = {{{}, 50000, {}, 0, {}}};
+        QCOMPARE(Billing::agreedPrepaid(tenancy, 2025)->operatingCents, 0);
+    }
+
+    void paymentsAreStoredAndChecked()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        TenancyRepository repository(*m_db);
+        Tenancy tenancy{{}, apartment, u"A"_s, {2024, 5, 15}, QDate(2026, 12, 31)};
+        tenancy.payments = {{{2026, 11, 1}, 64000, 3500, 18500, {}}, {{}, 61000, {}, 18500, 8000}};
+        QVERIFY2(repository.save(tenancy), qPrintable(repository.errorString()));
+        QVERIFY2(repository.save(tenancy), qPrintable(repository.errorString()));
+        QCOMPARE(rows(u"payment"_s), 2);
+
+        const Tenancy stored = repository.ofApartment(apartment)->at(0);
+        QVERIFY(!stored.payments.at(0).from.isValid());
+        QCOMPARE(stored.payments.at(0).heatingCents, std::optional<qint64>(8000));
+        QVERIFY(!stored.payments.at(0).garageCents);
+        QCOMPARE(stored.payments.at(1).from, QDate(2026, 11, 1));
+        QCOMPARE(stored.paymentAt({2026, 10, 31})->totalCents(), 79500);
+        QCOMPARE(stored.paymentAt({2026, 11, 1})->totalCents(), 86000);
+
+        const auto rejects = [&](const QList<Payment> &payments) {
+            Tenancy changed = tenancy;
+            changed.payments = payments;
+            return !repository.save(changed) && !repository.errorString().isEmpty();
+        };
+        QVERIFY(rejects({{{2024, 5, 1}, 1}}));  // Einzugsmonat
+        QVERIFY(rejects({{{2027, 1, 1}, 1}}));  // nach dem Auszug
+        QVERIFY(rejects({{{2025, 1, 1}, 1}, {{2025, 1, 1}, 2}}));
+        QVERIFY(rejects({{{2025, 1, 1}}}));      // ohne Beträge
+        QVERIFY(rejects({{{}, {}, {}, {}, 1}})); // Heizkosten ohne Nebenkosten
+        QVERIFY(rejects({{{}, {}, {}, 1, 2}}));
+        QCOMPARE(rows(u"payment"_s), 2);
+
+        QVERIFY(repository.remove(tenancy.id));
+        QCOMPARE(rows(u"payment"_s), 0);
+    }
+
+    void deviationsStayListedWhenCleared()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        TenancyRepository tenancies(*m_db);
+        StatementRepository statements(*m_db);
+        DeviationRepository repository(*m_db);
+        Tenancy tenancy{{}, apartment, u"A"_s, {2020, 1, 1}, {}};
+        QVERIFY(tenancies.save(tenancy));
+        Statement statement;
+        statement.houseId = HouseRepository(*m_db).all()->at(0).id;
+        statement.year = 2025;
+        statement.tenants.insert(tenancy.id, {{}, {}, 88000, {}});
+        QVERIFY2(statements.save(statement), qPrintable(statements.errorString()));
+        QCOMPARE(repository.all()->size(), 0); // ohne Monatsbeträge keine Abweichung
+
+        tenancy.payments = {{{}, 61000, {}, 14000, 6000}};
+        QVERIFY(tenancies.save(tenancy));
+        QList<Deviation> list = *repository.all();
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.at(0).agreed.operatingCents, 96000);
+        QVERIFY(!list.at(0).heatingCents);
+        QVERIFY(!list.at(0).cleared);
+
+        QVERIFY(repository.setCleared(list.at(0), true));
+        QCOMPARE(repository.all()->size(), 1);
+        QVERIFY(repository.all()->at(0).cleared);
+        // Übersteht das Speichern der Abrechnung, solange sich an den Beträgen nichts ändert.
+        QVERIFY(statements.save(statement));
+        QVERIFY(repository.all()->at(0).cleared);
+        QVERIFY(repository.setCleared(list.at(0), false));
+        QVERIFY(!repository.all()->at(0).cleared);
+
+        // Ändert sich eine der beiden Seiten, ist wieder etwas zu prüfen.
+        QVERIFY(repository.setCleared(list.at(0), true));
+        statement.tenants[tenancy.id].operatingPrepaidCents = 80000;
+        QVERIFY(statements.save(statement));
+        QVERIFY(!repository.all()->at(0).cleared);
+        QVERIFY(repository.setCleared(repository.all()->at(0), true));
+        tenancy.payments[0].ancillaryCents = 14500;
+        QVERIFY(tenancies.save(tenancy));
+        QVERIFY(!repository.all()->at(0).cleared);
+
+        // Passt der Betrag, verschwindet der Eintrag.
+        statement.tenants[tenancy.id].operatingPrepaidCents = 102000;
+        QVERIFY(statements.save(statement));
+        QCOMPARE(repository.all()->size(), 0);
+        QVERIFY(statements.remove(statement.id));
+        QCOMPARE(rows(u"cleared_deviation"_s), 0);
+    }
+
     void personChangesAreStoredAndChecked()
     {
         const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
@@ -500,7 +625,8 @@ private slots:
         const QString house = HouseRepository(*m_db).all()->at(0).id;
         {
             QSqlQuery query(m_db->connection());
-            QStringList statements{u"DROP TABLE person_change"_s,
+            QStringList statements{u"DROP TABLE cleared_deviation"_s, u"DROP TABLE payment"_s,
+                                   u"DROP TABLE person_change"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN persons"_s,
                                    u"ALTER TABLE tenant_values ADD COLUMN persons INTEGER"_s,
                                    u"ALTER TABLE tenant_values DROP COLUMN operating_prepaid_cents"_s,
