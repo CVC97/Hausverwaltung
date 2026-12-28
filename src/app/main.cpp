@@ -1,10 +1,12 @@
 #include "BackupModel.h"
 #include "ConflictModel.h"
 #include "Database.h"
+#include "IncomeModel.h"
 #include "LetterModels.h"
 #include "Models.h"
 #include "NavigationModel.h"
 #include "StatementModels.h"
+#include "WaterModel.h"
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -106,6 +108,8 @@ int main(int argc, char *argv[])
     TenancyModel tenancies(database);
     StatementModel statements(database);
     BillingModel billing(database);
+    WaterModel water(database);
+    IncomeModel incomes(database);
     ConflictModel conflicts(database);
     LandlordModel landlord(database);
     // Mit eigenem Datenordner bleiben auch die PDFs dort, statt bei den echten zu landen.
@@ -143,6 +147,8 @@ int main(int argc, char *argv[])
         {u"tenancies"_s, QVariant::fromValue(&tenancies)},
         {u"statements"_s, QVariant::fromValue(&statements)},
         {u"billing"_s, QVariant::fromValue(&billing)},
+        {u"water"_s, QVariant::fromValue(&water)},
+        {u"incomes"_s, QVariant::fromValue(&incomes)},
         {u"conflicts"_s, QVariant::fromValue(&conflicts)},
         {u"landlord"_s, QVariant::fromValue(&landlord)},
         {u"letters"_s, QVariant::fromValue(&letters)},

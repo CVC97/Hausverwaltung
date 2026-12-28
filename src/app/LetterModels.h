@@ -4,9 +4,12 @@
 #include "LandlordRepository.h"
 #include "ListModel.h"
 #include "StatementModels.h"
+#include "WaterRepository.h"
 
 #include <QUrl>
 #include <QVariantMap>
+
+#include <functional>
 
 // Angaben zum Vermieter. Von ListModel wird nur die Fehlermeldung für das Formular gebraucht.
 class LandlordModel : public ListModel
@@ -30,7 +33,7 @@ private:
     LandlordRepository m_repository;
 };
 
-// Speichert die geöffnete Abrechnung eines Mieters als PDF.
+// Speichert die geöffnete Abrechnung eines Mieters oder eine Liste eines Hauses als PDF.
 class LetterExporter : public QObject
 {
     Q_OBJECT
@@ -46,16 +49,25 @@ public:
 
     // Ergebnis: Adresse der Datei zum Öffnen, leer bei einem Fehler.
     Q_INVOKABLE QUrl save(const QString &tenancyId);
+    Q_INVOKABLE QUrl saveWater(const QString &sheetId);
+    // month wie bei IncomeModel::of.
+    Q_INVOKABLE QUrl saveIncome(const QString &houseId, const QString &month);
     Q_INVOKABLE void reset() { finish({}, {}); }
 
 signals:
     void changed();
 
 private:
+    // std::nullopt, wenn es das Haus nicht gibt; der Fehler ist dann schon gemeldet.
+    std::optional<House> house(const QString &id);
+    QUrl write(const QString &fileName, const std::function<bool(QIODevice *)> &writePdf);
+    QUrl fail(const QString &message);
     void finish(const QString &path, const QString &error);
 
+    Database &m_database;
     LandlordRepository m_landlord;
     HouseRepository m_houses;
+    WaterRepository m_water;
     const BillingModel &m_billing;
     QString m_folder;
     QString m_savedPath;

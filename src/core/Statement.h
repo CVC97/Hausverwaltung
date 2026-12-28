@@ -29,7 +29,9 @@ struct Cost
 struct TenantValues
 {
     std::optional<qint64> heatingCents = {}; // aus der Einzelabrechnung des Messdienstes
-    std::optional<qint64> waterMilli = {};   // Verbrauch in Tausendstel-Kubikmetern
+    // Verbrauch in Tausendstel-Kubikmetern, nur wenn er vom Ergebnis der Wasserstände abweicht
+    // oder es dort keins gibt.
+    std::optional<qint64> waterMilli = {};
     // Vorauszahlungen für das ganze Jahr, nur wenn sie von den Monatsbeträgen des Mieters
     // abweichen oder es dort keine gibt; 0, wenn nichts vorausgezahlt wurde.
     std::optional<qint64> operatingPrepaidCents = {};

@@ -10,7 +10,8 @@
 class ConflictModel : public QObject
 {
     Q_OBJECT
-    // Listen von { key, title, place, details, houseId, apartmentId, tenancyId, statementId }.
+    // Listen von { key, title, place, details, openText, houseId, apartmentId, tenancyId,
+    // statementId, sheetId }. sheetId ist gesetzt, wenn es um Wasserstände geht.
     Q_PROPERTY(QVariantList open READ open NOTIFY changed)
     Q_PROPERTY(QVariantList cleared READ cleared NOTIFY changed)
     Q_PROPERTY(int openCount READ openCount NOTIFY changed)

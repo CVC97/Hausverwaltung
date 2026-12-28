@@ -161,6 +161,8 @@ QString HouseModel::removeText(const QString &id) const
         lost << u"allen eingetragenen Mietern"_s;
     if (house->statementCount > 0)
         lost << u"allen Abrechnungen"_s;
+    if (house->waterSheetCount > 0)
+        lost << u"allen Wasserständen"_s;
     if (lost.isEmpty())
         return u"„%1“ wird endgültig gelöscht."_s.arg(house->name);
     const QString last = lost.takeLast();
@@ -249,7 +251,7 @@ QString ApartmentModel::removeText(const QString &id)
     return apartment->tenancyCount == 0
         ? u"„%1“ wird endgültig gelöscht."_s.arg(apartment->name)
         : u"„%1“ wird endgültig gelöscht, zusammen mit allen eingetragenen Mietern "
-           "und ihren Angaben in den Abrechnungen."_s.arg(
+           "und ihren Angaben in Abrechnungen und Wasserständen."_s.arg(
               apartment->name);
 }
 
@@ -438,7 +440,7 @@ QString TenancyModel::removeText(const QString &id) const
     if (!tenancy)
         return {};
     return u"Der Eintrag „%1“ (%2) wird endgültig gelöscht, zusammen mit seinen Angaben in "
-           "den Abrechnungen. Bei einem Auszug bitte nicht löschen, sondern das Auszugsdatum "
+           "Abrechnungen und Wasserständen. Bei einem Auszug bitte nicht löschen, sondern das Auszugsdatum "
            "eintragen."_s
         .arg(tenancy->tenant, period(*tenancy));
 }

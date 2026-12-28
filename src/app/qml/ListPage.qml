@@ -6,19 +6,19 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    required property var model
+    property alias model: content.model
     property alias symbol: header.symbol
     property alias title: header.title
     property alias subtitle: header.subtitle
     property alias parentTitle: header.parentTitle
     property alias editable: header.editable
-    property string listTitle
-    property string emptyText
-    property string newText // leer, wenn sich hier nichts anlegen lässt
+    property alias listTitle: content.listTitle
+    property alias emptyText: content.emptyText
+    property alias newText: content.newText
 
     // Weitere Abschnitte über der Liste.
-    default property alias sections: sectionColumn.data
-    property bool sectionsVisible: true
+    default property alias sections: content.sections
+    property alias sectionsVisible: content.sectionsVisible
 
     signal newRequested()
     signal opened(string itemId)
@@ -40,47 +40,15 @@ Item {
             onRemoveRequested: root.removeRequested()
         }
 
-        ScrollPage {
+        ListContent {
+            id: content
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 48
-
-            ColumnLayout {
-                id: sectionColumn
-                Layout.fillWidth: true
-                Layout.bottomMargin: 12
-                visible: root.sectionsVisible && children.length > 0
-                spacing: 20
-            }
-
-            SectionHeader {
-                Layout.fillWidth: true
-                title: root.listTitle
-                actionText: root.newText
-                onActionRequested: root.newRequested()
-            }
-
-            ErrorNote {
-                Layout.fillWidth: true
-                message: root.model.errorMessage
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: root.model.count === 0
-                text: root.emptyText
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontNormal
-                wrapMode: Text.WordWrap
-            }
-
-            ItemList {
-                Layout.fillWidth: true
-                model: root.model
-                onOpened: itemId => root.opened(itemId)
-                onMenuRequested: (itemId, source, position) =>
-                    root.menuRequested(itemId, source, position)
-            }
+            onNewRequested: root.newRequested()
+            onOpened: itemId => root.opened(itemId)
+            onMenuRequested: (itemId, source, position) =>
+                root.menuRequested(itemId, source, position)
         }
     }
 }

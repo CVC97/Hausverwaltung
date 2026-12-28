@@ -11,6 +11,9 @@ qt_add_library(core STATIC
     StatementRepository.h StatementRepository.cpp
     Billing.h Billing.cpp
     DeviationRepository.h DeviationRepository.cpp
+    Income.h Income.cpp
+    Water.h Water.cpp
+    WaterRepository.h WaterRepository.cpp
 )
 target_include_directories(core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(core PUBLIC Qt6::Core Qt6::Sql)

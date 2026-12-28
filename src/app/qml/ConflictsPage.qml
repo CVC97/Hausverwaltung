@@ -90,7 +90,7 @@ Item {
                         AppButton {
                             objectName: (list.cleared ? "clearedOpen" : "conflictOpen") + card.index
                             Layout.fillWidth: true
-                            text: "Zur Abrechnung"
+                            text: card.modelData.openText
                             onClicked: root.opened(card.modelData)
                         }
 
@@ -139,9 +139,10 @@ Item {
 
             Hint {
                 text: root.model.openCount > 0
-                      ? "In diesen Abrechnungen steht ein anderer Betrag, als sich aus den "
-                        + "Monatsbeträgen beim Mieter ergibt. Stimmt das so, markieren Sie es als "
-                        + "geklärt. Sonst ändern Sie den Betrag in der Abrechnung oder beim Mieter."
+                      ? "Hier wurde von Hand etwas anderes eingetragen, als sich aus den "
+                        + "Monatsbeträgen oder den abgelesenen Wasserständen ergibt. Stimmt das "
+                        + "so, markieren Sie es als geklärt. Sonst ändern Sie einen der beiden "
+                        + "Werte."
                       : "Zurzeit gibt es keine offenen Konflikte."
             }
 
@@ -158,7 +159,7 @@ Item {
 
             Hint {
                 visible: root.model.cleared.length > 0
-                text: "Diese Abweichungen haben Sie bestätigt. Ändert sich einer der Beträge, "
+                text: "Diese Abweichungen haben Sie bestätigt. Ändert sich einer der Werte, "
                       + "stehen sie wieder unter „Offen“."
             }
 

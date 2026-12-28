@@ -53,6 +53,9 @@ struct Share
     std::optional<qint64> operatingPrepaidCents;
     std::optional<qint64> heatingPrepaidCents;
     std::optional<Prepaid> agreed; // nach den Monatsbeträgen
+    // Verbrauch: eingetragen, sonst nach den Wasserständen.
+    std::optional<qint64> waterMilli;
+    std::optional<qint64> meteredMilli; // nach den Wasserständen
 
     // Positiv: Nachzahlung, negativ: Guthaben. Leer, solange dafür noch etwas fehlt.
     std::optional<qint64> balanceCents() const
@@ -80,11 +83,15 @@ QString keyText(CostKey key);
 // Ob das Mietverhältnis in dem Jahr mindestens einen Tag besteht.
 bool inYear(const Tenancy &tenancy, int year);
 
+// Alle, die in dem Jahr in der Wohnung gewohnt haben, nach Einzug.
+QList<Tenancy> inYear(const QList<Tenancy> &tenancies, const QString &apartmentId, int year);
+
 // Summe der Monatsbeträge im Jahr. Jeder angefangene Monat zählt voll. Leer, wenn für einen
 // Monat die Nebenkosten oder deren Aufteilung fehlen.
 std::optional<Prepaid> agreedPrepaid(const Tenancy &tenancy, int year);
 
+// metered ist der Verbrauch nach den Wasserständen, siehe WaterRepository::consumption.
 Result calculate(const Statement &statement, const QList<Apartment> &apartments,
-                 const QList<Tenancy> &tenancies);
+                 const QList<Tenancy> &tenancies, const QHash<QString, qint64> &metered = {});
 
 } // namespace Billing

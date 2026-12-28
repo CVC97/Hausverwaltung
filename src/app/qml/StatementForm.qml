@@ -303,7 +303,8 @@ FormPage {
                 id: volumeHint
                 width: parent.width
                 visible: form.waterCostKey === form.waterKey
-                text: "Bitte unten bei jedem Mieter den Verbrauch in m³ eintragen."
+                text: "Der Verbrauch in m³ steht unten bei jedem Mieter. Gibt es für das Jahr "
+                      + "Wasserstände, ist er schon ausgefüllt."
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontNormal
                 wrapMode: Text.WordWrap
@@ -316,7 +317,8 @@ FormPage {
         hint: form.tenants.length === 0
               ? "In diesem Jahr ist in diesem Haus kein Mieter eingetragen."
               : "Vorauszahlungen sind die Beträge für das ganze Jahr in €. Stehen beim Mieter "
-                + "Monatsbeträge, sind sie schon ausgefüllt. Gab es keine, tragen Sie bitte 0 ein. Die Personenzahl steht beim Mieter und lässt sich dort über "
+                + "Monatsbeträge, sind sie schon ausgefüllt. Gab es keine, tragen Sie bitte 0 ein. "
+                + "Die Personenzahl steht beim Mieter und lässt sich dort über "
                 + "„Bearbeiten“ ändern."
     }
 
@@ -365,7 +367,9 @@ FormPage {
                     visible: form.usesWater
                     label: "Wasser in m³"
                     kind: InputRule.Volume
-                    text: tenantRow.entry.water ?? ""
+                    hint: tenantRow.modelData.water.length > 0
+                          ? "abgelesen: " + tenantRow.modelData.water : ""
+                    text: tenantRow.entry.water || tenantRow.modelData.water
                     onEdited: form.setEntry(tenantRow.modelData.id, "water", text)
                     onAccepted: form.advance(input)
                 }

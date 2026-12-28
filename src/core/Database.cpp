@@ -146,6 +146,65 @@ const QList<QStringList> &migrations()
             QStringLiteral("CREATE INDEX cleared_deviation_tenancy"
                            " ON cleared_deviation(tenancy_id)"),
         },
+        {
+            // Wasserstände, eine Liste je Haus und Jahr. Ein Zähler steht in der Liste jedes
+            // Jahres, in dem es ihn gibt, immer mit derselben meter_id.
+            QStringLiteral("CREATE TABLE water_sheet ("
+                           " id TEXT PRIMARY KEY NOT NULL,"
+                           " house_id TEXT NOT NULL REFERENCES house(id) ON DELETE CASCADE,"
+                           " year INTEGER NOT NULL,"
+                           " UNIQUE (house_id, year))"),
+            QStringLiteral("CREATE TABLE water_meter ("
+                           " sheet_id TEXT NOT NULL REFERENCES water_sheet(id) ON DELETE CASCADE,"
+                           " meter_id TEXT NOT NULL,"
+                           " apartment_id TEXT NOT NULL REFERENCES apartment(id) ON DELETE CASCADE,"
+                           " position INTEGER NOT NULL,"
+                           " name TEXT NOT NULL,"
+                           " number TEXT NOT NULL,"
+                           " PRIMARY KEY (sheet_id, meter_id))"),
+            QStringLiteral("CREATE INDEX water_meter_apartment ON water_meter(apartment_id)"),
+            // Stände in Tausendstel-Kubikmetern. start_milli ist NULL, wenn der letzte
+            // abgelesene Stand gilt, end_milli, wenn noch nicht abgelesen wurde.
+            QStringLiteral("CREATE TABLE water_reading ("
+                           " sheet_id TEXT NOT NULL,"
+                           " meter_id TEXT NOT NULL,"
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " start_milli INTEGER,"
+                           " end_milli INTEGER,"
+                           " PRIMARY KEY (sheet_id, meter_id, tenancy_id),"
+                           " FOREIGN KEY (sheet_id, meter_id)"
+                           "  REFERENCES water_meter(sheet_id, meter_id) ON DELETE CASCADE)"),
+            QStringLiteral("CREATE INDEX water_reading_tenancy ON water_reading(tenancy_id)"),
+            // Bestätigte Anfangsstände. Ohne Verweis auf water_meter, weil dessen Zeilen bei
+            // jedem Speichern neu geschrieben werden.
+            QStringLiteral("CREATE TABLE cleared_reading ("
+                           " sheet_id TEXT NOT NULL REFERENCES water_sheet(id) ON DELETE CASCADE,"
+                           " meter_id TEXT NOT NULL,"
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " start_milli INTEGER NOT NULL,"
+                           " previous_milli INTEGER NOT NULL,"
+                           " PRIMARY KEY (sheet_id, meter_id, tenancy_id))"),
+            QStringLiteral("CREATE INDEX cleared_reading_tenancy ON cleared_reading(tenancy_id)"),
+            // Auch der Verbrauch kann jetzt abweichen, dann ohne vereinbarte Beträge.
+            QStringLiteral("CREATE TABLE cleared_new ("
+                           " statement_id TEXT NOT NULL REFERENCES statement(id) ON DELETE CASCADE,"
+                           " tenancy_id TEXT NOT NULL REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " operating_cents INTEGER,"
+                           " heating_cents INTEGER,"
+                           " water_milli INTEGER,"
+                           " agreed_operating_cents INTEGER,"
+                           " agreed_heating_cents INTEGER,"
+                           " metered_milli INTEGER,"
+                           " PRIMARY KEY (statement_id, tenancy_id))"),
+            QStringLiteral("INSERT INTO cleared_new (statement_id, tenancy_id, operating_cents,"
+                           " heating_cents, agreed_operating_cents, agreed_heating_cents)"
+                           " SELECT statement_id, tenancy_id, operating_cents, heating_cents,"
+                           " agreed_operating_cents, agreed_heating_cents FROM cleared_deviation"),
+            QStringLiteral("DROP TABLE cleared_deviation"),
+            QStringLiteral("ALTER TABLE cleared_new RENAME TO cleared_deviation"),
+            QStringLiteral("CREATE INDEX cleared_deviation_tenancy"
+                           " ON cleared_deviation(tenancy_id)"),
+        },
     };
     return list;
 }

@@ -1,10 +1,10 @@
 #include "Letter.h"
 
 #include "Format.h"
+#include "PdfPage.h"
 
 #include <QPainter>
 #include <QPdfWriter>
-#include <QRegularExpression>
 
 #include <qrcodegen.hpp>
 
@@ -58,6 +58,8 @@ struct Column
 
 const QColor mutedColor(0x55, 0x55, 0x55);
 const QColor boxColor(0xee, 0xee, 0xee);
+
+using Page = PdfPage;
 
 constexpr double leftEdge = 20;
 constexpr double rightEdge = 195;
@@ -169,90 +171,6 @@ QString explanationText(CostKey key)
     }
     Q_UNREACHABLE_RETURN({});
 }
-
-// Zeichnet von oben nach unten; alle Maße in Millimetern ab Blattrand.
-class Page
-{
-public:
-    Page(QPdfWriter &writer, QPainter &painter)
-        : m_writer(writer), m_painter(painter), m_scale(writer.resolution() / 25.4)
-    {
-    }
-
-    double y = 0;
-
-    void setFont(double points, bool bold = false)
-    {
-        QFont font(u"Inter"_s);
-        font.setPointSizeF(points);
-        // Ersatzzeichen der Schrift kommen beim Kopieren aus dem PDF falsch an: Mit „calt“
-        // fehlen „-“ und „×“, mit „tnum“ alle Ziffern, also auch die der IBAN.
-        font.setFeature("calt", 0);
-        font.setWeight(bold ? QFont::DemiBold : QFont::Normal);
-        m_painter.setFont(font);
-    }
-
-    double height(double width, const QString &text) const
-    {
-        const QRectF area(0, 0, width * m_scale, 1000 * m_scale);
-        return m_painter.boundingRect(area, Qt::TextWordWrap, text).height() / m_scale;
-    }
-
-    void text(double x, double width, const QString &text, Qt::Alignment alignment = Qt::AlignLeft)
-    {
-        const QRectF area(x * m_scale, y * m_scale, width * m_scale, 1000 * m_scale);
-        m_painter.drawText(area, static_cast<int>(alignment | Qt::AlignTop) | Qt::TextWordWrap,
-                           text);
-    }
-
-    // Text über die ganze Breite, danach geht es darunter weiter.
-    void paragraph(const QString &content, double gap, Qt::Alignment alignment = Qt::AlignLeft)
-    {
-        text(leftEdge, rightEdge - leftEdge, content, alignment);
-        y += height(rightEdge - leftEdge, content) + gap;
-    }
-
-    void line(double from, double to, double thickness = 0.2)
-    {
-        fill(from, y, to - from, thickness, Qt::black);
-    }
-
-    void setColor(const QColor &color) { m_painter.setPen(color); }
-
-    void fill(double x, double top, double width, double height, const QColor &color)
-    {
-        m_painter.fillRect(QRectF(x * m_scale, top * m_scale, width * m_scale, height * m_scale),
-                           color);
-    }
-
-    void newPage()
-    {
-        y = bottomEdge;
-        ensure(1);
-    }
-
-    // Beginnt eine neue Seite, wenn der nächste Block nicht mehr passt.
-    bool ensure(double needed)
-    {
-        if (y + needed <= bottomEdge)
-            return false;
-        m_writer.newPage();
-        ++m_number;
-        const QFont font = m_painter.font();
-        y = 15;
-        setFont(8.5);
-        text(leftEdge, rightEdge - leftEdge, u"Seite %1"_s.arg(m_number), Qt::AlignRight);
-        m_painter.setFont(font);
-        y = 25;
-        return true;
-    }
-
-private:
-    QPdfWriter &m_writer;
-    QPainter &m_painter;
-    double m_scale;
-    int m_number = 1;
-};
 
 void drawTableHead(Page &page)
 {
@@ -630,11 +548,9 @@ QString Letter::greeting() const
 
 QString Letter::fileName() const
 {
-    static const QRegularExpression forbidden(u"[\\\\/:*?\"<>|\\x00-\\x1f]"_s);
-    QString name = u"Abrechnung %1 - %2 - %3 - %4"_s
+    return pdfFileName(u"Abrechnung %1 - %2 - %3 - %4"_s
                        .arg(QString::number(result.from.year()), share.apartmentName,
-                            share.tenancy.tenant, date.toString(Qt::ISODate));
-    return name.replace(forbidden, u"_"_s) + u".pdf"_s;
+                            share.tenancy.tenant, date.toString(Qt::ISODate)));
 }
 
 QString Letter::reference() const
@@ -668,7 +584,7 @@ bool Letter::writePdf(QIODevice *device) const
     QPainter painter;
     if (!painter.begin(&writer))
         return false;
-    Page page(writer, painter);
+    Page page(writer, painter, {leftEdge, rightEdge, bottomEdge});
     drawOpening(page, *this);
     if (landlord.letter.classic)
         drawClassic(page, *this);

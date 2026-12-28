@@ -11,6 +11,8 @@ Window {
     required property var tenancies
     required property var statements
     required property var billing
+    required property var water
+    required property var incomes
     required property var conflicts
     required property var landlord
     required property var letters
@@ -31,14 +33,22 @@ Window {
     property var apartment: ({})
     property var tenancy: ({})
     property bool inConflicts: false
+    property string view // Ansicht des Hauses, siehe atView()
+    property string incomeMonth // „JJJJ-MM“, leer = der laufende
     property var years: [] // Abrechnungen des Hauses oder des Mieters
     property string statementId // geöffnete Abrechnung
+    property var waterYears: [] // Wasserstände des Hauses
+    property string sheetId // geöffnete Wasserstände
+    readonly property string waterYear: waterYears.find(entry => entry.id === sheetId)?.text ?? ""
     readonly property string year: years.find(entry => entry.id === statementId)?.text ?? ""
 
     // Offenes Formular. editId ist leer, wenn etwas neu angelegt wird.
     property bool onForm: false
     property string formTitle
     property string editId
+
+    readonly property var viewNames: ({ income: "Einnahmen", water: "Wasserstände",
+                                        statements: "Abrechnungen" })
 
     readonly property var path: {
         const result = [{ text: "Alle Häuser", place: at() }]
@@ -48,8 +58,15 @@ Window {
             result.push({ text: apartment.name, place: at(house.id, apartment.id) })
         if (tenancy.id)
             result.push({ text: tenancy.tenant, place: at(house.id, apartment.id, tenancy.id) })
-        else if (year.length > 0)
-            result.push({ text: "Abrechnung " + year, place: at(house.id, "", "", statementId) })
+        // Ein Jahr liegt unter der Ansicht, in der es aufgelistet ist.
+        const inYear = !tenancy.id && year.length > 0
+        const shown = inYear ? "statements" : waterYear.length > 0 ? "water" : view
+        if (shown.length > 0)
+            result.push({ text: viewNames[shown], place: atView(house.id, shown) })
+        if (inYear)
+            result.push({ text: year, place: at(house.id, "", "", statementId) })
+        if (waterYear.length > 0)
+            result.push({ text: waterYear, place: atWater(house.id, sheetId) })
         if (inConflicts)
             result.push({ text: "Konflikte", place: atConflicts() })
         if (onForm)
@@ -62,7 +79,24 @@ Window {
     // Ein Ort: die Übersicht (alles leer), ein Haus, eine Wohnung, ein Mieter oder die
     // Abrechnung eines Hauses. Bei einem Mieter wählt statementId das Jahr; leer = das neueste.
     function at(houseId = "", apartmentId = "", tenancyId = "", statementId = ""): var {
-        return { houseId, apartmentId, tenancyId, statementId, conflicts: false }
+        return { houseId, apartmentId, tenancyId, statementId, sheetId: "", view: "",
+                 conflicts: false }
+    }
+
+    // Eine Ansicht des Hauses: "income", "water" oder "statements"; leer sind die Wohnungen.
+    // Welcher Monat bei den Einnahmen zu sehen ist, steht in incomeMonth.
+    function atView(houseId: string, view: string): var {
+        return Object.assign(at(houseId), { view })
+    }
+
+    function showView(houseId: string, view: string) {
+        incomeMonth = ""
+        visit(atView(houseId, view))
+    }
+
+    // Die Wasserstände eines Hauses für ein Jahr.
+    function atWater(houseId: string, sheetId: string): var {
+        return Object.assign(at(houseId), { sheetId })
     }
 
     // Die Liste der Konflikte gehört zu keinem Haus.
@@ -73,7 +107,7 @@ Window {
     function samePlace(a: var, b: var): bool {
         return a.houseId === b.houseId && a.apartmentId === b.apartmentId
                 && a.tenancyId === b.tenancyId && a.statementId === b.statementId
-                && a.conflicts === b.conflicts
+                && a.sheetId === b.sheetId && a.view === b.view && a.conflicts === b.conflicts
     }
 
     function visit(target: var) {
@@ -91,10 +125,15 @@ Window {
             return
         }
         const here = history[position]
+        const sameHouse = !onForm && house.id === here.houseId
         select(here)
         onForm = false
-        load(here.conflicts ? conflictsPage : here.tenancyId ? tenancyPage : here.apartmentId ? apartmentPage
-             : here.statementId ? statementPage : here.houseId ? housePage : housesPage)
+        const next = here.conflicts ? conflictsPage : here.sheetId ? waterPage : here.tenancyId ? tenancyPage
+                : here.apartmentId ? apartmentPage : here.statementId ? statementPage
+                : here.houseId ? housePage : housesPage
+        // Beim Wechsel der Ansicht bleiben Kopf und Knöpfe stehen.
+        if (!(sameHouse && next === housePage && page.sourceComponent === housePage))
+            load(next)
     }
 
     function goBack() {
@@ -130,7 +169,10 @@ Window {
         else if (here.tenancyId === id)
             visit(at(here.houseId, here.apartmentId))
         else if (here.statementId === id)
-            visit(at(here.houseId, here.apartmentId, here.tenancyId))
+            visit(here.tenancyId ? at(here.houseId, here.apartmentId, here.tenancyId)
+                                 : atView(here.houseId, "statements"))
+        else if (here.sheetId === id)
+            visit(atView(here.houseId, "water"))
         else
             showPlace()
     }
@@ -142,13 +184,17 @@ Window {
         inConflicts = target.conflicts
         if (target.houseId) {
             apartments.load(target.houseId)
-            statements.load(target.houseId)
+            statements.load(target.houseId, target.view === "statements")
+            water.load(target.houseId, target.view === "water")
         }
         if (target.apartmentId)
             tenancies.load(target.apartmentId)
         house = target.houseId ? houses.values(target.houseId) : ({})
         apartment = target.apartmentId ? apartments.values(target.apartmentId) : ({})
         tenancy = target.tenancyId ? tenancies.values(target.tenancyId) : ({})
+        waterYears = target.houseId ? water.years() : []
+        sheetId = target.sheetId
+        view = target.view
         years = target.houseId ? statements.years(target.tenancyId) : []
 
         // Ein Mieter zeigt sein neuestes Jahr, wenn keins gewählt ist oder das gewählte
@@ -287,7 +333,7 @@ Window {
     }
 
     function newStatement(houseId: string) {
-        select(at(houseId))
+        select(atView(houseId, "statements"))
         openForm(statementForm, "", "Abrechnung anlegen")
     }
 
@@ -303,6 +349,23 @@ Window {
         })
     }
 
+    function newWater(houseId: string) {
+        select(atView(houseId, "water"))
+        openForm(waterForm, "", "Wasserstände anlegen")
+    }
+
+    function editWater(houseId: string, id: string) {
+        select(atWater(houseId, id))
+        openForm(waterForm, id, "Bearbeiten")
+    }
+
+    function removeWater(id: string) {
+        confirm.askRemove("Wasserstände löschen?", water.removeText(id), () => {
+            if (water.remove(id))
+                forget(id)
+        })
+    }
+
     // --- Rechtsklick ---
 
     function showMenu(entries: var, source: Item, point: point) {
@@ -311,7 +374,7 @@ Window {
     }
 
     function showPlaceMenu(target: var, source: Item, point: point) {
-        const { houseId, apartmentId, tenancyId, statementId } = target
+        const { houseId, apartmentId, tenancyId, statementId, sheetId, view } = target
         const open = { text: "Öffnen", run: () => visit(target) }
         showMenu(tenancyId ? [
             open,
@@ -326,11 +389,23 @@ Window {
             open,
             { text: "Bearbeiten", run: () => editStatement(houseId, statementId) },
             { text: "Löschen", run: () => removeStatement(statementId) }
+        ] : view === "income" ? [open] : view === "water" ? [
+            open,
+            { text: "Wasserstände anlegen", run: () => newWater(houseId) }
+        ] : view === "statements" ? [
+            open,
+            { text: "Abrechnung anlegen", run: () => newStatement(houseId) }
+        ] : sheetId ? [
+            open,
+            { text: "Bearbeiten", run: () => editWater(houseId, sheetId) },
+            { text: "Löschen", run: () => removeWater(sheetId) }
         ] : [
             open,
             { text: "Bearbeiten", run: () => editHouse(houseId) },
             { text: "Wohnung anlegen", run: () => newApartment(houseId) },
             { text: "Abrechnung anlegen", run: () => newStatement(houseId) },
+            { text: "Wasserstände anlegen", run: () => newWater(houseId) },
+            { text: "Einnahmen ansehen", run: () => showView(houseId, "income") },
             { text: "Löschen", run: () => removeHouse(houseId) }
         ], source, point)
     }
@@ -492,12 +567,24 @@ Window {
     Component {
         id: housePage
 
-        ListPage {
-            model: window.apartments
-            symbol: "house"
+        HousePage {
             title: window.house.name ?? ""
             subtitle: window.house.address ?? ""
-            parentTitle: "Alle Häuser"
+            view: window.view
+            content: window.view === "income" ? incomeView : window.view === "water" ? waterView
+                     : window.view === "statements" ? statementsView : apartmentsView
+            onViewRequested: view => window.showView(window.house.id, view)
+            onUpRequested: window.visit(window.at())
+            onEditRequested: window.editHouse(window.house.id)
+            onRemoveRequested: window.removeHouse(window.house.id)
+        }
+    }
+
+    Component {
+        id: apartmentsView
+
+        ListContent {
+            model: window.apartments
             listTitle: "Wohnungen"
             newText: "Wohnung anlegen"
             emptyText: "In diesem Haus ist noch keine Wohnung angelegt."
@@ -505,38 +592,79 @@ Window {
             onMenuRequested: (itemId, source, position) =>
                 window.showPlaceMenu(window.at(window.house.id, itemId), source, position)
             onNewRequested: window.newApartment(window.house.id)
-            onUpRequested: window.visit(window.at())
-            onEditRequested: window.editHouse(window.house.id)
-            onRemoveRequested: window.removeHouse(window.house.id)
+        }
+    }
 
-            SectionHeader {
-                objectName: "statementSection"
-                Layout.fillWidth: true
-                title: "Abrechnungen"
-                actionText: "Abrechnung anlegen"
-                onActionRequested: window.newStatement(window.house.id)
+    Component {
+        id: incomeView
+
+        IncomeView {
+            income: window.incomes.of(window.house.id, window.incomeMonth)
+            savedPath: window.letters.savedPath
+            errorMessage: window.letters.errorMessage
+            onMonthRequested: month => {
+                window.letters.reset()
+                window.incomeMonth = month
             }
-
-            ErrorNote {
-                Layout.fillWidth: true
-                message: window.statements.errorMessage
+            onOpened: line =>
+                window.visit(window.at(window.house.id, line.apartmentId, line.tenancyId))
+            onMenuRequested: (line, source, position) =>
+                window.showPlaceMenu(window.at(window.house.id, line.apartmentId, line.tenancyId),
+                                     source, position)
+            onPdfRequested: {
+                const file = window.letters.saveIncome(window.house.id, window.incomeMonth)
+                if (file.toString().length > 0)
+                    Qt.openUrlExternally(file)
             }
+        }
+    }
 
-            Text {
-                Layout.fillWidth: true
-                visible: window.years.length === 0
-                text: "Für dieses Haus gibt es noch keine Abrechnung."
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontNormal
-                wrapMode: Text.WordWrap
-            }
+    Component {
+        id: waterView
 
-            YearBar {
-                Layout.fillWidth: true
-                years: window.years
-                onOpened: id => window.visit(window.at(window.house.id, "", "", id))
-                onMenuRequested: (id, source, position) =>
-                    window.showPlaceMenu(window.at(window.house.id, "", "", id), source, position)
+        ListContent {
+            model: window.water
+            listTitle: "Wasserstände"
+            newText: "Wasserstände anlegen"
+            emptyText: "Für dieses Haus sind noch keine Wasserstände eingetragen."
+            onOpened: itemId => window.visit(window.atWater(window.house.id, itemId))
+            onMenuRequested: (itemId, source, position) =>
+                window.showPlaceMenu(window.atWater(window.house.id, itemId), source, position)
+            onNewRequested: window.newWater(window.house.id)
+        }
+    }
+
+    Component {
+        id: statementsView
+
+        ListContent {
+            model: window.statements
+            listTitle: "Abrechnungen"
+            newText: "Abrechnung anlegen"
+            emptyText: "Für dieses Haus gibt es noch keine Abrechnung."
+            onOpened: itemId => window.visit(window.at(window.house.id, "", "", itemId))
+            onMenuRequested: (itemId, source, position) =>
+                window.showPlaceMenu(window.at(window.house.id, "", "", itemId), source, position)
+            onNewRequested: window.newStatement(window.house.id)
+        }
+    }
+
+    Component {
+        id: waterPage
+
+        WaterPage {
+            sheet: window.water.sheet(window.sheetId)
+            title: "Wasserstände " + window.waterYear
+            parentTitle: "Wasserstände"
+            onUpRequested: window.visit(window.atView(window.house.id, "water"))
+            onEditRequested: window.editWater(window.house.id, window.sheetId)
+            onRemoveRequested: window.removeWater(window.sheetId)
+            savedPath: window.letters.savedPath
+            errorMessage: window.letters.errorMessage
+            onPdfRequested: {
+                const file = window.letters.saveWater(window.sheetId)
+                if (file.toString().length > 0)
+                    Qt.openUrlExternally(file)
             }
         }
     }
@@ -549,7 +677,7 @@ Window {
             symbol: "bill"
             title: "Abrechnung " + window.year
             subtitle: window.billing.summary
-            parentTitle: window.house.name ?? ""
+            parentTitle: "Abrechnungen"
             listTitle: "Mieter"
             emptyText: "In diesem Jahr ist in diesem Haus kein Mieter eingetragen."
             onOpened: itemId => window.visit(window.at(window.house.id,
@@ -558,7 +686,7 @@ Window {
             onMenuRequested: (itemId, source, position) =>
                 window.showPlaceMenu(window.at(window.house.id, window.billing.apartmentOf(itemId),
                                                itemId, window.statementId), source, position)
-            onUpRequested: window.visit(window.at(window.house.id))
+            onUpRequested: window.visit(window.atView(window.house.id, "statements"))
             onEditRequested: window.editStatement(window.house.id, window.statementId)
             onRemoveRequested: window.removeStatement(window.statementId)
         }
@@ -626,7 +754,9 @@ Window {
             model: window.conflicts
             onUpRequested: window.visit(window.at())
             onOpened: conflict =>
-                window.visit(window.at(conflict.houseId, conflict.apartmentId,
+                window.visit(conflict.sheetId
+                             ? window.atWater(conflict.houseId, conflict.sheetId)
+                             : window.at(conflict.houseId, conflict.apartmentId,
                                        conflict.tenancyId, conflict.statementId))
         }
     }
@@ -675,6 +805,18 @@ Window {
             itemId: window.editId
             onSaved: savedId => itemId ? window.showPlace()
                                        : window.visit(window.at(window.house.id, "", "", savedId))
+            onCancelled: window.showPlace()
+        }
+    }
+
+    Component {
+        id: waterForm
+
+        WaterForm {
+            model: window.water
+            itemId: window.editId
+            onSaved: savedId => itemId ? window.showPlace()
+                                       : window.visit(window.atWater(window.house.id, savedId))
             onCancelled: window.showPlace()
         }
     }

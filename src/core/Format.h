@@ -18,6 +18,7 @@ QString date(const QDate &date);
 // „11.2026“ oder „1.2026“ ergibt den Monatsersten.
 std::optional<QDate> parseMonth(const QString &text);
 QString month(const QDate &day); // „11.2026“
+QString monthName(const QDate &day); // „November 2026“
 
 // „72,5“, „72.50“ oder „72,5 m²“ ergibt 7250 Hundertstel-Quadratmeter.
 std::optional<int> parseArea(const QString &text);

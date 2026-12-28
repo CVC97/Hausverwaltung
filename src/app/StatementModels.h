@@ -3,6 +3,7 @@
 #include "Billing.h"
 #include "ListModel.h"
 #include "StatementRepository.h"
+#include "WaterRepository.h"
 
 #include <QVariantList>
 #include <QVariantMap>
@@ -15,7 +16,8 @@ class StatementModel : public ListModel
 public:
     explicit StatementModel(Database &database, QObject *parent = nullptr);
 
-    Q_INVOKABLE bool load(const QString &houseId);
+    // Mit withResults stehen in jeder Zeile die Kosten; das braucht nur die Liste der Jahre.
+    Q_INVOKABLE bool load(const QString &houseId, bool withResults = false);
 
     // Liste von { id, text } für die Jahre, das neueste zuerst. Mit tenancyId nur die Jahre,
     // in denen der Mieter hier gewohnt hat.
@@ -28,8 +30,8 @@ public:
     // Vorschlag für eine neue Abrechnung: Posten und Schlüssel wie im letzten Jahr.
     Q_INVOKABLE QVariantMap defaults();
     // Wer in dem Jahr hier gewohnt hat, als Liste von { id, tenant, place, persons,
-    // operatingPrepaid, heatingPrepaid }. Die Vorauszahlungen ergeben sich aus den
-    // Monatsbeträgen und sind leer, wenn es keine gibt.
+    // operatingPrepaid, heatingPrepaid, water }. Die Vorauszahlungen ergeben sich aus den
+    // Monatsbeträgen, water aus den Wasserständen; leer, wenn es keine gibt.
     Q_INVOKABLE QVariantList tenants(const QString &year);
     // Verteilungsschlüssel zur Auswahl, als Liste von { value, text }.
     Q_INVOKABLE QVariantList keys() const;
@@ -42,6 +44,7 @@ private:
     StatementRepository m_repository;
     ApartmentRepository m_apartments;
     TenancyRepository m_tenancies;
+    WaterRepository m_water;
     QString m_houseId;
     QList<Statement> m_statements;
 };
@@ -76,6 +79,7 @@ private:
     StatementRepository m_repository;
     ApartmentRepository m_apartments;
     TenancyRepository m_tenancies;
+    WaterRepository m_water;
     QString m_houseId;
     Billing::Result m_result;
     QString m_summary;

@@ -1,0 +1,333 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Templates as T
+
+// Einnahmen eines Hauses in einem Monat: je Mieter eine Zeile, darunter die Summen des Monats
+// und des Jahres. Hier wird nichts eingegeben, alles steht beim Mieter.
+ScrollPage {
+    id: root
+
+    property var income: ({}) // siehe IncomeModel::of
+    property string savedPath    // gerade gespeichertes PDF
+    property string errorMessage // warum das Speichern nicht ging
+
+    signal monthRequested(string month)
+    signal opened(var line)
+    signal menuRequested(var line, Item source, point position)
+    signal pdfRequested()
+
+    // Auf schmalen Fenstern stehen die Zahlen unter dem Namen statt daneben.
+    readonly property bool narrow: width < 660
+
+    component Amount: Text {
+        Layout.fillWidth: root.narrow
+        horizontalAlignment: Text.AlignRight
+        color: Theme.text
+        font.pixelSize: Theme.fontNormal
+    }
+
+    // Die vier Betragsspalten, in jeder Zeile gleich breit.
+    component Amounts: RowLayout {
+        id: amounts
+
+        property var values: ({})
+        property bool strong: false
+        property color color: Theme.text
+
+        Layout.fillWidth: root.narrow
+        spacing: 12
+
+        Amount {
+            Layout.preferredWidth: 95
+            text: amounts.values.rent ?? ""
+            color: amounts.color
+            font.weight: amounts.strong ? Font.DemiBold : Font.Normal
+        }
+        Amount {
+            Layout.preferredWidth: 85
+            text: amounts.values.garage ?? ""
+            color: amounts.color
+            font.weight: amounts.strong ? Font.DemiBold : Font.Normal
+        }
+        Amount {
+            Layout.preferredWidth: 115
+            text: amounts.values.ancillary ?? ""
+            color: amounts.color
+            font.weight: amounts.strong ? Font.DemiBold : Font.Normal
+        }
+        Amount {
+            Layout.preferredWidth: 105
+            text: amounts.values.total ?? ""
+            color: amounts.color
+            font.weight: Font.DemiBold
+        }
+    }
+
+    // Eine Summenzeile mit Linie darüber.
+    component SumRow: ColumnLayout {
+        id: sumRow
+
+        property string title
+        property var values: ({})
+
+        Layout.fillWidth: true
+        spacing: 12
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 2
+            color: Theme.text
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            columns: root.narrow ? 1 : 2
+            columnSpacing: 16
+
+            Text {
+                Layout.fillWidth: true
+                text: sumRow.title
+                color: Theme.text
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontNormal
+                font.weight: Font.DemiBold
+            }
+
+            Amounts {
+                objectName: sumRow.objectName + "Values"
+                values: sumRow.values
+                strong: true
+            }
+        }
+    }
+
+    SectionHeader {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 48 // so hoch wie in den Ansichten mit Plus
+        title: "Einnahmen"
+    }
+
+    // Der Monatsname hat einen festen Platz, damit die Pfeile beim Blättern nicht wandern.
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+
+        IconButton {
+            objectName: "previousMonth"
+            symbol: "back"
+            text: "Vorheriger Monat"
+            onClicked: root.monthRequested(root.income.previous)
+        }
+
+        Text {
+            objectName: "monthName"
+            Layout.preferredWidth: 200
+            horizontalAlignment: Text.AlignHCenter
+            text: root.income.monthName ?? ""
+            color: Theme.text
+            font.pixelSize: Theme.fontLarge
+            font.weight: Font.DemiBold
+        }
+
+        IconButton {
+            objectName: "nextMonth"
+            symbol: "forward"
+            text: "Nächster Monat"
+            onClicked: root.monthRequested(root.income.next)
+        }
+
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            text: root.income.summary ?? ""
+            color: Theme.textMuted
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontNormal
+        }
+    }
+
+    AppButton {
+        objectName: "pdfButton"
+        visible: (root.income.lines ?? []).length > 0
+        text: "PDF zum Drucken erstellen"
+        onClicked: root.pdfRequested()
+    }
+
+    ErrorNote {
+        Layout.fillWidth: true
+        message: root.errorMessage
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: root.savedPath.length > 0
+        text: "Gespeichert unter: " + root.savedPath
+        textFormat: Text.PlainText
+        color: Theme.text
+        font.pixelSize: Theme.fontNormal
+        wrapMode: Text.Wrap
+    }
+
+    ErrorNote {
+        Layout.fillWidth: true
+        message: root.income.problems ?? ""
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: (root.income.lines ?? []).length === 0
+        text: "In diesem Haus ist noch keine Wohnung angelegt."
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontNormal
+        wrapMode: Text.WordWrap
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: (root.income.lines ?? []).length > 0
+        spacing: 8
+
+        GridLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 20
+            Layout.rightMargin: 20
+            columns: root.narrow ? 1 : 2
+            columnSpacing: 16
+
+            Text {
+                Layout.fillWidth: true
+                text: "Beträge in €"
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontNormal
+            }
+
+            Amounts {
+                color: Theme.textMuted
+                values: ({ rent: "Miete", garage: "Garage", ancillary: "Nebenkosten",
+                           total: "Gesamt" })
+            }
+        }
+
+        Repeater {
+            model: root.income.lines ?? []
+
+            T.AbstractButton {
+                id: row
+
+                required property int index
+                required property var modelData
+
+                objectName: "incomeLine" + index
+                Layout.fillWidth: true
+                implicitHeight: content.implicitHeight + 28
+                hoverEnabled: true
+                text: modelData.title
+                Accessible.description: modelData.subtitle
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
+                T.ContextMenu.onRequested: position =>
+                    root.menuRequested(modelData, row, position)
+                onClicked: root.opened(modelData)
+
+                background: Rectangle {
+                    color: row.hovered || row.down ? Theme.surfaceHover : Theme.surface
+
+                    Behavior on color {
+                        ColorAnimation { duration: Theme.fadeDuration }
+                    }
+
+                    Rectangle {
+                        width: 5
+                        height: parent.height
+                        visible: row.hovered || row.down || row.visualFocus
+                        color: Theme.accent
+                    }
+                }
+
+                GridLayout {
+                    id: content
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 20
+                    anchors.rightMargin: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    columns: root.narrow ? 1 : 2
+                    columnSpacing: 16
+                    rowSpacing: 8
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: row.modelData.title
+                            textFormat: Text.PlainText
+                            color: Theme.text
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Theme.fontNormal
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: row.modelData.subtitle
+                            color: Theme.textMuted
+                            elide: Text.ElideRight
+                            font.pixelSize: Theme.fontNormal
+                        }
+
+                        // Zum Beispiel eine kommende Mieterhöhung.
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: row.modelData.change
+                            color: Theme.textMuted
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Theme.fontNormal
+                        }
+                    }
+
+                    Amounts {
+                        visible: row.modelData.tenancyId.length > 0
+                        values: row.modelData
+                    }
+                }
+
+                HandCursor {}
+            }
+        }
+
+        SumRow {
+            objectName: "monthSum"
+            Layout.topMargin: 12
+            title: "Summe im Monat"
+            values: root.income.monthSum ?? ({})
+        }
+
+        SumRow {
+            objectName: "yearSum"
+            Layout.topMargin: 8
+            title: "Ganzes Jahr " + (root.income.year ?? "")
+            values: root.income.yearSum ?? ({})
+        }
+
+        Text {
+            objectName: "yearRent"
+            Layout.fillWidth: true
+            Layout.leftMargin: 20
+            Layout.topMargin: 16
+            text: "Miete und Garage im ganzen Jahr " + (root.income.year ?? "") + ": "
+                  + (root.income.yearRent ?? "")
+            color: Theme.text
+            wrapMode: Text.WordWrap
+            font.pixelSize: Theme.fontLarge
+            font.weight: Font.DemiBold
+        }
+    }
+}

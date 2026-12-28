@@ -26,6 +26,12 @@ qt_add_executable(tst_letter
     tst_letter.cpp
     "${PROJECT_SOURCE_DIR}/src/app/Letter.h"
     "${PROJECT_SOURCE_DIR}/src/app/Letter.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/IncomeTable.h"
+    "${PROJECT_SOURCE_DIR}/src/app/IncomeTable.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/PdfTable.h"
+    "${PROJECT_SOURCE_DIR}/src/app/PdfTable.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/WaterTable.h"
+    "${PROJECT_SOURCE_DIR}/src/app/WaterTable.cpp"
 )
 target_include_directories(tst_letter PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
 target_link_libraries(tst_letter PRIVATE core qrcodegen Qt6::Gui Qt6::Test)

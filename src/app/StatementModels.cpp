@@ -89,11 +89,47 @@ QString basisText(const Billing::Line &line, const Billing::Share &share, int al
                                        spans.join(u" + "_s));
     }
     case CostKey::Water:
-        return u"%1 von %2 m³"_s.arg(Format::volume(line.share), Format::volume(line.total));
+        return u"%1 von %2 m³"_s.arg(Format::volume(line.share), Format::volume(line.total))
+            + (share.meteredMilli && *share.meteredMilli != line.share
+                   ? u", von Hand eingetragen, abgelesen sind %1 m³"_s
+                         .arg(Format::volume(*share.meteredMilli))
+                   : QString());
     case CostKey::Heating:
         return u"fertiger Betrag"_s;
     }
     Q_UNREACHABLE_RETURN({});
+}
+
+// Rechnet eine gespeicherte Abrechnung aus. std::nullopt bei einem Fehler, der dann in error steht.
+std::optional<Billing::Result> calculate(StatementRepository &statements,
+                                         ApartmentRepository &apartmentRepository,
+                                         TenancyRepository &tenancyRepository,
+                                         WaterRepository &water, const QString &id, QString &error,
+                                         QString *houseId = nullptr)
+{
+    const auto statement = statements.find(id);
+    if (!statement) {
+        error = statements.errorString();
+        return std::nullopt;
+    }
+    const auto apartments = apartmentRepository.ofHouse(statement->houseId, QDate::currentDate());
+    if (!apartments) {
+        error = apartmentRepository.errorString();
+        return std::nullopt;
+    }
+    const auto tenancies = tenancyRepository.ofHouse(statement->houseId);
+    if (!tenancies) {
+        error = tenancyRepository.errorString();
+        return std::nullopt;
+    }
+    const auto metered = water.consumption(statement->houseId, statement->year);
+    if (!metered) {
+        error = water.errorString();
+        return std::nullopt;
+    }
+    if (houseId)
+        *houseId = statement->houseId;
+    return Billing::calculate(*statement, *apartments, *tenancies, *metered);
 }
 
 } // namespace
@@ -105,10 +141,11 @@ StatementModel::StatementModel(Database &database, QObject *parent)
     , m_repository(database)
     , m_apartments(database)
     , m_tenancies(database)
+    , m_water(database)
 {
 }
 
-bool StatementModel::load(const QString &houseId)
+bool StatementModel::load(const QString &houseId, bool withResults)
 {
     const auto statements = m_repository.ofHouse(houseId);
     if (!statements) {
@@ -118,10 +155,21 @@ bool StatementModel::load(const QString &houseId)
     m_houseId = houseId;
     m_statements = *statements;
     QList<Row> rows;
-    for (const Statement &statement : std::as_const(m_statements))
-        rows.append({statement.id, QString::number(statement.year), {}, {}});
+    QString error;
+    for (const Statement &statement : std::as_const(m_statements)) {
+        Row row{statement.id, QString::number(statement.year), {}, {}};
+        if (withResults) {
+            const auto result = calculate(m_repository, m_apartments, m_tenancies, m_water,
+                                          statement.id, error);
+            if (result) {
+                row.subtitle = u"Kosten %1"_s.arg(euro(result->totalCents));
+                row.detail = result->problems.isEmpty() ? u"vollständig"_s : u"unvollständig"_s;
+            }
+        }
+        rows.append(row);
+    }
     setRows(rows);
-    setError({});
+    setError(error);
     return true;
 }
 
@@ -193,12 +241,13 @@ QVariantList StatementModel::tenants(const QString &year)
         return {};
     const auto apartments = m_apartments.ofHouse(m_houseId, QDate::currentDate());
     const auto tenancies = m_tenancies.ofHouse(m_houseId);
-    if (!apartments || !tenancies)
+    const auto metered = m_water.consumption(m_houseId, number);
+    if (!apartments || !tenancies || !metered)
         return {};
     // Dieselbe Auswahl und Reihenfolge wie in der fertigen Abrechnung.
     Statement empty;
     empty.year = number;
-    const Billing::Result result = Billing::calculate(empty, *apartments, *tenancies);
+    const Billing::Result result = Billing::calculate(empty, *apartments, *tenancies, *metered);
     QVariantList list;
     for (const Billing::Share &share : result.shares) {
         QString place = share.apartmentName;
@@ -209,7 +258,10 @@ QVariantList StatementModel::tenants(const QString &year)
                                 {u"place"_s, place},
                                 {u"persons"_s, spansText(share.spans)},
                                 {u"operatingPrepaid"_s, moneyText(share.operatingPrepaidCents)},
-                                {u"heatingPrepaid"_s, moneyText(share.heatingPrepaidCents)}});
+                                {u"heatingPrepaid"_s, moneyText(share.heatingPrepaidCents)},
+                                {u"water"_s, share.meteredMilli
+                                                 ? Format::volume(*share.meteredMilli)
+                                                 : QString()}});
     }
     return list;
 }
@@ -283,13 +335,17 @@ QString StatementModel::save(const QVariantMap &values)
         if ((!operatingPrepaid.isEmpty() && !result.operatingPrepaidCents)
             || (!heatingPrepaid.isEmpty() && !result.heatingPrepaidCents))
             return fail(u"Eine Vorauszahlung von „%1“ ist ungültig. Beispiel: 960,00"_s.arg(name));
-        // Nur Abweichungen speichern: So wirkt eine spätere Korrektur der Monatsbeträge auch hier.
+        // Nur Abweichungen speichern: So wirkt eine spätere Korrektur der Monatsbeträge oder
+        // Wasserstände auch hier.
         const auto forget = [&tenant](std::optional<qint64> &cents, const QString &key) {
             if (cents && moneyText(cents) == tenant.value(key).toString())
                 cents.reset();
         };
         forget(result.operatingPrepaidCents, u"operatingPrepaid"_s);
         forget(result.heatingPrepaidCents, u"heatingPrepaid"_s);
+        if (result.waterMilli
+            && Format::volume(*result.waterMilli) == tenant.value(u"water"_s).toString())
+            result.waterMilli.reset();
         if (result.heatingCents || result.waterMilli || result.operatingPrepaidCents
             || result.heatingPrepaidCents)
             statement.tenants.insert(id, result);
@@ -328,6 +384,7 @@ BillingModel::BillingModel(Database &database, QObject *parent)
     , m_repository(database)
     , m_apartments(database)
     , m_tenancies(database)
+    , m_water(database)
 {
 }
 
@@ -341,18 +398,12 @@ bool BillingModel::load(const QString &statementId)
         setError(message);
         return false;
     };
-    const auto statement = m_repository.find(statementId);
-    if (!statement)
-        return fail(m_repository.errorString());
-    const auto apartments = m_apartments.ofHouse(statement->houseId, QDate::currentDate());
-    if (!apartments)
-        return fail(m_apartments.errorString());
-    const auto tenancies = m_tenancies.ofHouse(statement->houseId);
-    if (!tenancies)
-        return fail(m_tenancies.errorString());
-
-    m_houseId = statement->houseId;
-    m_result = Billing::calculate(*statement, *apartments, *tenancies);
+    QString error;
+    const auto result = calculate(m_repository, m_apartments, m_tenancies, m_water, statementId,
+                                  error, &m_houseId);
+    if (!result)
+        return fail(error);
+    m_result = *result;
     QList<Row> rows;
     for (const Billing::Share &share : std::as_const(m_result.shares)) {
         const auto balance = share.balanceCents();

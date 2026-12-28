@@ -38,6 +38,12 @@ QString Format::month(const QDate &day)
     return day.toString(QStringLiteral("MM.yyyy"));
 }
 
+QString Format::monthName(const QDate &day)
+{
+    static const QLocale german(QLocale::German, QLocale::Germany);
+    return german.toString(day, QStringLiteral("MMMM yyyy"));
+}
+
 std::optional<int> Format::parseArea(const QString &text)
 {
     static const QRegularExpression pattern(

@@ -1,4 +1,6 @@
+#include "IncomeTable.h"
 #include "Letter.h"
+#include "WaterTable.h"
 
 #include <QBuffer>
 #include <QTest>
@@ -104,7 +106,74 @@ private slots:
         QVERIFY(letter.paymentCode().isEmpty()); // Guthaben
     }
 
+    void waterTableGroupsMeters()
+    {
+        WaterTable table = waterExample(7);
+        QCOMPARE(table.groups(), QStringList({u"Bad"_s, u"Keller"_s}));
+        QCOMPARE(table.fileName(), u"Wasserstände 2025 - Haus 1_2 - 2026-03-16.pdf"_s);
+        // Ein getauschter Zähler in einer Wohnung bekommt keine eigenen Spalten.
+        table.result.shares[2].lines.append({u"x"_s, u"Bad neu"_s, u"1111"_s, 0, {}, 9000});
+        QCOMPARE(table.groups(), QStringList({u"Bad"_s, u"Keller"_s}));
+        QCOMPARE(pages(table), 1);
+        table.result.shares[0].lines[0].endMilli.reset(); // noch nicht abgelesen
+        table.result.shares[1].lines.clear();
+        QCOMPARE(pages(table), 1);
+        QCOMPARE(pages(waterExample(12)), 1);
+        QCOMPARE(pages(waterExample(30)), 3);
+        for (Water::Share &share : table.result.shares)
+            share.lines.clear();
+        QVERIFY(table.groups().isEmpty());
+        QCOMPARE(pages(table), 1);
+    }
+
+    void incomeTableFitsOnOnePage()
+    {
+        IncomeTable table = incomeExample(16);
+        QCOMPARE(table.fileName(), u"Einnahmen 2026-10 - Haus 1_2 - 2026-10-09.pdf"_s);
+        QCOMPARE(pages(table), 1);
+        QCOMPARE(pages(incomeExample(40)), 2);
+        QCOMPARE(pages(incomeExample(0)), 1);
+        table.result.lines[0] = {table.result.lines.at(0).apartment, {}, {}, {}}; // leer
+        table.result.lines[1].payment = {};
+        QCOMPARE(pages(table), 1);
+    }
+
 private:
+    static IncomeTable incomeExample(int count)
+    {
+        QList<Apartment> apartments;
+        QList<Tenancy> tenancies;
+        for (int i = 0; i < count; ++i) {
+            const QString id = QString::number(i);
+            apartments.append({id, {}, u"Wohnung "_s + id, 7000});
+            Tenancy tenancy{id, id, u"Mieter "_s + id, {2020, 1, 1}, {}};
+            tenancy.payments = {{{}, 61000, {}, 18500, 8000}};
+            if (i < 3) // Mieterhöhung
+                tenancy.payments.append({{2026, 11, 1}, 64000, {}, 18500, 8000});
+            tenancies.append(tenancy);
+        }
+        return {{{}, u"Haus 1/2"_s, u"Musterweg 1"_s, u"12345"_s, u"Musterstadt"_s},
+                Income::evaluate({2026, 10, 1}, apartments, tenancies), QDate(2026, 10, 9)};
+    }
+
+    static WaterTable waterExample(int tenants)
+    {
+        WaterTable table{{{}, u"Haus 1/2"_s, u"Musterweg 1"_s, u"12345"_s, u"Musterstadt"_s},
+                         2025, {}, QDate(2026, 3, 16)};
+        for (int i = 0; i < tenants; ++i) {
+            Water::Share share;
+            share.tenancy = {{}, {}, u"Mieter %1"_s.arg(i), {2020, 1, 1}, {}};
+            share.apartmentName = u"Wohnung %1"_s.arg(i);
+            share.from = QDate(2025, 1, 1);
+            share.to = QDate(2025, 12, 31);
+            share.lines = {{u"a"_s, u"Bad"_s, u"1001"_s, 35000, {}, 82000},
+                           {u"b"_s, u"Keller"_s, u"1002"_s, 18000, {}, 25000}};
+            share.sumMilli = 54000;
+            table.result.shares.append(share);
+        }
+        return table;
+    }
+
     static Letter example(int lines)
     {
         Letter letter;
@@ -129,7 +198,8 @@ private:
         return letter;
     }
 
-    static qsizetype pages(const Letter &letter)
+    template<typename Document>
+    static qsizetype pages(const Document &letter)
     {
         QBuffer buffer;
         buffer.open(QIODevice::WriteOnly);

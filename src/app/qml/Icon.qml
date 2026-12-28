@@ -26,6 +26,7 @@ Shape {
         "houses": "M2 12 L8.5 6 L15 12 M4 10.5 V20 H13 V10.5 M12 6.5 L15.5 3.5 L22 9.5 M20 8 V20 H16",
         "person": "M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 Z M4 21 V19 L8 15 H16 L20 19 V21",
         "bill": "M5 3 H19 V21 H5 Z M8 8 H16 M8 12 H16 M8 16 H12",
+        "water": "M12 3 L17.4 10.6 A6.6 6.6 0 1 1 6.6 10.6 Z",
         "letter": "M3 5 H21 V19 H3 Z M3 6 L12 13 L21 6",
         "disk": "M3 3 H17 L21 7 V21 H3 Z M7 3 V9 H16 V3 M7 21 V13 H17 V21",
         // Zwei gekreuzte Schwerter: Klinge, Parierstange, Griff.

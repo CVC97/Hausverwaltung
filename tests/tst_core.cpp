@@ -4,9 +4,11 @@
 #include "DeviationRepository.h"
 #include "Format.h"
 #include "HouseRepository.h"
+#include "Income.h"
 #include "LandlordRepository.h"
 #include "StatementRepository.h"
 #include "TenancyRepository.h"
+#include "WaterRepository.h"
 
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -556,7 +558,7 @@ private slots:
         QVERIFY(tenancies.save(tenancy));
         QList<Deviation> list = *repository.all();
         QCOMPARE(list.size(), 1);
-        QCOMPARE(list.at(0).agreed.operatingCents, 96000);
+        QCOMPARE(list.at(0).agreed->operatingCents, 96000);
         QVERIFY(!list.at(0).heatingCents);
         QVERIFY(!list.at(0).cleared);
 
@@ -585,6 +587,216 @@ private slots:
         QCOMPARE(repository.all()->size(), 0);
         QVERIFY(statements.remove(statement.id));
         QCOMPARE(rows(u"cleared_deviation"_s), 0);
+    }
+
+    // Wohnung mit zwei Zählern und einem Mieterwechsel im Jahr 2025.
+    void waterFollowsLastReading()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        QVERIFY(addTenancy(apartment, u"A"_s, {2020, 1, 1}, QDate(2025, 10, 31)));
+        QVERIFY(addTenancy(apartment, u"B"_s, {2025, 11, 1}));
+        const auto tenancies = *TenancyRepository(*m_db).ofApartment(apartment);
+        const QString b = tenancies.at(0).id;
+        const QString a = tenancies.at(1).id;
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        WaterRepository repository(*m_db);
+
+        WaterSheet first{{}, house, 2024,
+                         {{u"bad"_s, apartment, u"Bad"_s, u"1001"_s, {{a, {50000, 75000}}}},
+                          {u"keller"_s, apartment, u"Keller"_s, {}, {{a, {20500, 28000}}}}}};
+        QVERIFY2(repository.save(first), qPrintable(repository.errorString()));
+        QCOMPARE(repository.consumption(house, 2024)->value(a), 32500);
+        QVERIFY(repository.consumption(house, 2023)->isEmpty());
+
+        // Der alte Stand kommt vom Vorjahr und dann vom Vormieter, nichts zählt doppelt.
+        WaterSheet second{{}, house, 2025,
+                          {{u"bad"_s, apartment, u"Bad"_s, u"1001"_s,
+                            {{a, {{}, 96000}}, {b, {{}, 98000}}}},
+                           {u"keller"_s, apartment, u"Keller"_s, {},
+                            {{a, {{}, 31000}}, {b, {{}, 31000}}}}}};
+        QVERIFY2(repository.save(second), qPrintable(repository.errorString()));
+        const WaterSheet stored = *repository.find(second.id);
+        QCOMPARE(stored.meters.size(), 2);
+        QCOMPARE(stored.meters.at(0).number, u"1001"_s);
+        QVERIFY(!stored.meters.at(0).readings.value(a).startMilli);
+        QCOMPARE(stored.meters.at(0).readings.value(b).endMilli, std::optional<qint64>(98000));
+        QHash<QString, qint64> used = *repository.consumption(house, 2025);
+        QCOMPARE(used.value(a), 24000);
+        QCOMPARE(used.value(b), 2000);
+        QCOMPARE(repository.evaluate(stored)->totalMilli, 26000);
+        QVERIFY(repository.evaluate(stored)->problems.isEmpty());
+
+        // Eine Korrektur im Vorjahr wirkt auch hier.
+        first.meters[0].readings[a].endMilli = 76000;
+        QVERIFY(repository.save(first));
+        QCOMPARE(repository.consumption(house, 2025)->value(a), 23000);
+
+        // Fehlt ein Stand oder ist er zu niedrig, gibt es keinen Verbrauch.
+        second.meters[0].readings[b].endMilli = 95000;
+        second.meters[1].readings[a].endMilli.reset();
+        QVERIFY(repository.save(second));
+        QVERIFY(repository.consumption(house, 2025)->isEmpty());
+        const QStringList problems = repository.evaluate(second)->problems;
+        QCOMPARE(problems, QStringList({u"Stand fehlt: A, B"_s,
+                                        u"Neuer Stand niedriger als der alte: B (Bad)"_s}));
+
+        // Getauschter Zähler: der alte endet, der neue beginnt mit eigenem Stand.
+        second.meters[0].readings = {{a, {{}, 84000}}, {b, {{}, 85000}}};
+        second.meters[1].readings = {{a, {{}, 28000}}, {b, {{}, 28000}}};
+        second.meters.append({u"neu"_s, apartment, u"Bad neu"_s, {}, {{a, {0, 0}}, {b, {{}, 4000}}}});
+        QVERIFY(repository.save(second));
+        used = *repository.consumption(house, 2025);
+        QCOMPARE(used.value(a), 8000);
+        QCOMPARE(used.value(b), 5000);
+
+        WaterSheet twice{{}, house, 2025, {}};
+        QVERIFY(!repository.save(twice));
+        WaterSheet nameless{{}, house, 2026, {{u"x"_s, apartment, u" "_s, {}}}};
+        QVERIFY(!repository.save(nameless));
+
+        // Löschen des Mieters lässt die Zähler stehen, Löschen der Wohnung nicht.
+        QVERIFY(TenancyRepository(*m_db).remove(a));
+        QCOMPARE(rows(u"water_reading"_s), 3);
+        QCOMPARE(rows(u"water_meter"_s), 5);
+        QVERIFY(ApartmentRepository(*m_db).remove(apartment));
+        QCOMPARE(rows(u"water_meter"_s), 0);
+        QCOMPARE(rows(u"water_sheet"_s), 2);
+        QVERIFY(HouseRepository(*m_db).remove(house));
+        QCOMPARE(rows(u"water_sheet"_s), 0);
+    }
+
+    void vacantYearHasNoLastReading()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        QVERIFY(addTenancy(apartment, u"A"_s, {2020, 1, 1}, QDate(2023, 12, 31)));
+        QVERIFY(addTenancy(apartment, u"B"_s, {2025, 3, 1}));
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        WaterRepository repository(*m_db);
+        const WaterMeter meter{u"bad"_s, apartment, u"Bad"_s, {}};
+        WaterSheet vacant{{}, house, 2024, {meter}};
+        QVERIFY(repository.save(vacant));
+        QVERIFY(repository.evaluate(vacant)->shares.isEmpty());
+        const WaterSheet next{{}, house, 2025, {meter}};
+        const auto result = repository.evaluate(next);
+        QCOMPARE(result->shares.size(), 1);
+        QVERIFY(!result->shares.at(0).lines.at(0).previousMilli);
+        // Ohne Zähler wird das benannt.
+        QCOMPARE(repository.evaluate({{}, house, 2025, {}})->problems,
+                 QStringList{u"Kein Zähler eingetragen: B"_s});
+    }
+
+    void waterFillsStatementAndDeviates()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        QVERIFY(addTenancy(apartment, u"A"_s, {2020, 1, 1}));
+        const Tenancy tenancy = TenancyRepository(*m_db).ofApartment(apartment)->at(0);
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        WaterRepository water(*m_db);
+        StatementRepository statements(*m_db);
+        DeviationRepository repository(*m_db);
+        WaterSheet first{{}, house, 2024,
+                         {{u"bad"_s, apartment, u"Bad"_s, {}, {{tenancy.id, {0, 35000}}}}}};
+        WaterSheet second{{}, house, 2025,
+                          {{u"bad"_s, apartment, u"Bad"_s, {}, {{tenancy.id, {{}, 82000}}}}}};
+        QVERIFY(water.save(first) && water.save(second));
+
+        Statement statement;
+        statement.houseId = house;
+        statement.year = 2025;
+        statement.costs = {{u"Wasser"_s, CostKey::Water, 10000, true}};
+        const auto apartments = *ApartmentRepository(*m_db).ofHouse(house, QDate(2025, 1, 1));
+        Billing::Result result = Billing::calculate(statement, apartments, {tenancy},
+                                                    *water.consumption(house, 2025));
+        QCOMPARE(result.shares.at(0).lines.at(0).share, 47000);
+        QVERIFY(result.shares.at(0).lines.at(0).missing.isEmpty());
+
+        // Von Hand Eingetragenes geht vor und ist eine Abweichung.
+        statement.tenants.insert(tenancy.id, {{}, 40000, {}, {}});
+        QVERIFY(statements.save(statement));
+        result = Billing::calculate(statement, apartments, {tenancy},
+                                    *water.consumption(house, 2025));
+        QCOMPARE(result.shares.at(0).lines.at(0).share, 40000);
+        QCOMPARE(repository.all()->size(), 1);
+        QCOMPARE(repository.all()->at(0).meteredMilli, std::optional<qint64>(47000));
+        QVERIFY(repository.setCleared(repository.all()->at(0), true));
+        QVERIFY(repository.all()->at(0).cleared);
+        // Monatsbeträge haben damit nichts zu tun, ein anderer Stand schon.
+        Tenancy paying = tenancy;
+        paying.payments = {{{}, 61000, {}, 14000, 6000}};
+        QVERIFY(TenancyRepository(*m_db).save(paying));
+        QVERIFY(repository.all()->at(0).cleared);
+        second.meters[0].readings[tenancy.id].endMilli = 83000;
+        QVERIFY(water.save(second));
+        QVERIFY(!repository.all()->at(0).cleared);
+        // Wird nach Personen verteilt, ist der Verbrauch ohne Bedeutung.
+        statement.costs[0].key = CostKey::Persons;
+        QVERIFY(statements.save(statement));
+        QCOMPARE(repository.all()->size(), 0);
+
+        // Ein anderer Anfangsstand als zuletzt abgelesen ist ebenfalls eine Abweichung.
+        second.meters[0].readings[tenancy.id].startMilli = 34000;
+        QVERIFY(water.save(second));
+        QList<Deviation> list = *repository.all();
+        QCOMPARE(list.size(), 1);
+        QCOMPARE(list.at(0).sheetId, second.id);
+        QCOMPARE(list.at(0).previousMilli, 35000);
+        QVERIFY(repository.setCleared(list.at(0), true));
+        QVERIFY(water.save(second));
+        QVERIFY(repository.all()->at(0).cleared);
+        QVERIFY(repository.setCleared(list.at(0), false));
+        QVERIFY(!repository.all()->at(0).cleared);
+        QVERIFY(repository.setCleared(list.at(0), true));
+        first.meters[0].readings[tenancy.id].endMilli = 36000;
+        QVERIFY(water.save(first));
+        QVERIFY(!repository.all()->at(0).cleared);
+        first.meters[0].readings[tenancy.id].endMilli = 34000;
+        QVERIFY(water.save(first));
+        QCOMPARE(repository.all()->size(), 0);
+    }
+
+    void incomeAddsUpActualMonths()
+    {
+        const QList<Apartment> apartments{{u"1"_s, {}, u"EG"_s, 9000}, {u"2"_s, {}, u"OG"_s, 6500},
+                                          {u"3"_s, {}, u"DG"_s, {}}};
+        // Mieterhöhung im September, Auszug Ende März, Einzug im Mai.
+        Tenancy a{u"a"_s, u"1"_s, u"A"_s, {2020, 1, 1}, {}};
+        a.payments = {{{}, 61000, 3500, 18500, 8000}, {{2026, 9, 1}, 64000, 3500, 18500, 8000}};
+        Tenancy b{u"b"_s, u"2"_s, u"B"_s, {2020, 1, 1}, QDate(2026, 3, 31)};
+        b.payments = {{{}, 43000, {}, 14500, {}}};
+        Tenancy c{u"c"_s, u"2"_s, u"C"_s, {2026, 5, 15}, {}};
+        c.payments = {{{}, 46500, {}, 14500, {}}};
+
+        Income::Result result = Income::evaluate({2026, 4, 20}, apartments, {c, b, a});
+        QCOMPARE(result.month, QDate(2026, 4, 1));
+        QCOMPARE(result.lines.size(), 3);
+        QCOMPARE(result.lines.at(0).payment.totalCents(), 83000);
+        QCOMPARE(result.lines.at(0).centsPerSquareMeter(), std::optional<qint64>(678));
+        QCOMPARE(result.lines.at(0).nextText(), u"ab 09.2026: Kaltmiete 640,00 €"_s);
+        QVERIFY(!result.lines.at(1).tenancy); // leer im April
+        QVERIFY(!result.lines.at(2).centsPerSquareMeter());
+        QCOMPARE(result.areaCenti, 15500);
+        QCOMPARE(result.monthSum.totalCents(), 83000);
+        // Das Jahr zählt jeden Monat mit seinem eigenen Betrag, der Mai ist angefangen und voll.
+        QCOMPARE(result.yearSum.rentCents, 8 * 61000 + 4 * 64000 + 3 * 43000 + 8 * 46500);
+        QCOMPARE(result.yearSum.garageCents, 12 * 3500);
+        QCOMPARE(result.yearSum.ancillaryCents, 12 * 18500 + 11 * 14500);
+        QVERIFY(result.problems.isEmpty());
+
+        result = Income::evaluate({2026, 11, 1}, apartments, {a, b, c});
+        QCOMPARE(result.monthSum.rentCents, 110500);
+        QCOMPARE(result.monthSum.totalCents(), 110500 + 3500 + 33000);
+        QVERIFY(result.lines.at(0).nextText().isEmpty());
+
+        // Fehlendes wird benannt, auch wenn es nur andere Monate betrifft.
+        b.payments.clear();
+        c.payments[0].ancillaryCents.reset();
+        result = Income::evaluate({2026, 11, 1}, apartments, {a, b, c});
+        QCOMPARE(result.problems, QStringList({u"Nebenkosten fehlen: C"_s,
+                                               u"In anderen Monaten von 2026 fehlen Beträge: B"_s}));
+        result = Income::evaluate({2026, 2, 1}, apartments, {a, b, c});
+        QCOMPARE(result.problems, QStringList({u"Monatsbeträge fehlen: B"_s,
+                                               u"In anderen Monaten von 2026 fehlen Beträge: C"_s}));
+        QCOMPARE(Income::evaluate({2019, 2, 1}, apartments, {a, b, c}).yearSum.totalCents(), 0);
     }
 
     void personChangesAreStoredAndChecked()
@@ -625,7 +837,9 @@ private slots:
         const QString house = HouseRepository(*m_db).all()->at(0).id;
         {
             QSqlQuery query(m_db->connection());
-            QStringList statements{u"DROP TABLE cleared_deviation"_s, u"DROP TABLE payment"_s,
+            QStringList statements{u"DROP TABLE cleared_reading"_s, u"DROP TABLE water_reading"_s,
+                                   u"DROP TABLE water_meter"_s, u"DROP TABLE water_sheet"_s,
+                                   u"DROP TABLE cleared_deviation"_s, u"DROP TABLE payment"_s,
                                    u"DROP TABLE person_change"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN persons"_s,
                                    u"ALTER TABLE tenant_values ADD COLUMN persons INTEGER"_s,

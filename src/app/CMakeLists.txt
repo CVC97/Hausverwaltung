@@ -2,6 +2,8 @@ qt_add_executable(hausverwaltung
     main.cpp
     BackupModel.h BackupModel.cpp
     ConflictModel.h ConflictModel.cpp
+    IncomeModel.h IncomeModel.cpp
+    IncomeTable.h IncomeTable.cpp
     InputRule.h InputRule.cpp
     ListModel.h ListModel.cpp
     Models.h Models.cpp
@@ -9,6 +11,10 @@ qt_add_executable(hausverwaltung
     Letter.h Letter.cpp
     LetterModels.h LetterModels.cpp
     NavigationModel.h NavigationModel.cpp
+    PdfPage.h
+    PdfTable.h PdfTable.cpp
+    WaterModel.h WaterModel.cpp
+    WaterTable.h WaterTable.cpp
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -33,6 +39,7 @@ set(qml_files
     qml/HandCursor.qml
     qml/Icon.qml
     qml/IconButton.qml
+    qml/IncomeView.qml
     qml/Logo.qml
     qml/MenuBar.qml
     qml/NavigationItem.qml
@@ -43,13 +50,17 @@ set(qml_files
     qml/ItemList.qml
     qml/FormPage.qml
     qml/FormSection.qml
+    qml/ListContent.qml
     qml/ListPage.qml
     qml/HouseForm.qml
+    qml/HousePage.qml
     qml/LandlordForm.qml
     qml/ApartmentForm.qml
     qml/TenancyForm.qml
     qml/TenancyPage.qml
     qml/StatementForm.qml
+    qml/WaterForm.qml
+    qml/WaterPage.qml
     qml/YearBar.qml
 )
 foreach(file IN LISTS qml_files)

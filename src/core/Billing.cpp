@@ -77,6 +77,18 @@ bool Billing::inYear(const Tenancy &tenancy, int year)
         && (!tenancy.end || *tenancy.end >= QDate(year, 1, 1));
 }
 
+QList<Tenancy> Billing::inYear(const QList<Tenancy> &tenancies, const QString &apartmentId, int year)
+{
+    QList<Tenancy> result;
+    std::copy_if(tenancies.begin(), tenancies.end(), std::back_inserter(result),
+                 [&](const Tenancy &tenancy) {
+                     return tenancy.apartmentId == apartmentId && inYear(tenancy, year);
+                 });
+    std::sort(result.begin(), result.end(),
+              [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
+    return result;
+}
+
 std::optional<Billing::Prepaid> Billing::agreedPrepaid(const Tenancy &tenancy, int year)
 {
     if (!inYear(tenancy, year))
@@ -99,7 +111,8 @@ std::optional<Billing::Prepaid> Billing::agreedPrepaid(const Tenancy &tenancy, i
 }
 
 Billing::Result Billing::calculate(const Statement &statement, const QList<Apartment> &apartments,
-                                   const QList<Tenancy> &tenancies)
+                                   const QList<Tenancy> &tenancies,
+                                   const QHash<QString, qint64> &metered)
 {
     Result result;
     result.from = QDate(statement.year, 1, 1);
@@ -126,15 +139,8 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
     QHash<QString, qint64> areas;
     for (const Apartment &apartment : apartments) {
         areas.insert(apartment.id, apartment.areaCenti.value_or(0));
-        QList<Tenancy> here;
-        std::copy_if(tenancies.begin(), tenancies.end(), std::back_inserter(here),
-                     [&](const Tenancy &tenancy) {
-                         return tenancy.apartmentId == apartment.id
-                             && inYear(tenancy, statement.year);
-                     });
-        std::sort(here.begin(), here.end(),
-                  [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
-        for (const Tenancy &tenancy : std::as_const(here)) {
+        const QList<Tenancy> here = inYear(tenancies, apartment.id, statement.year);
+        for (const Tenancy &tenancy : here) {
             Share share;
             share.tenancy = tenancy;
             share.apartmentName = apartment.name;
@@ -156,8 +162,11 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             if (!share.operatingPrepaidCents || !share.heatingPrepaidCents)
                 withoutPrepaid.append(tenancy.tenant);
             heatingSum += values.heatingCents.value_or(0);
-            waterSum += values.waterMilli.value_or(0);
-            if (!values.waterMilli)
+            if (metered.contains(tenancy.id))
+                share.meteredMilli = metered.value(tenancy.id);
+            share.waterMilli = values.waterMilli ? values.waterMilli : share.meteredMilli;
+            waterSum += share.waterMilli.value_or(0);
+            if (!share.waterMilli)
                 withoutWater.append(tenancy.tenant);
             result.shares.append(share);
         }
@@ -214,7 +223,7 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
                     line.missing = waterMissing;
                     if (line.missing.isEmpty() && waterSum == 0)
                         line.missing = QStringLiteral("Wasserverbrauch ist überall 0");
-                    line.share = values.waterMilli.value_or(0);
+                    line.share = share.waterMilli.value_or(0);
                     line.total = waterSum;
                     if (line.missing.isEmpty())
                         line.amountCents = portion(amount, line.share, line.total);
