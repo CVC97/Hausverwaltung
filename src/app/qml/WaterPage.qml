@@ -55,18 +55,13 @@ Item {
             SectionHeader {
                 Layout.fillWidth: true
                 title: "Verbrauch je Mieter"
+                pdfText: (root.sheet.shares ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
+                onPdfRequested: root.pdfRequested()
             }
 
             ErrorNote {
                 Layout.fillWidth: true
                 message: root.sheet.problems ?? ""
-            }
-
-            AppButton {
-                objectName: "pdfButton"
-                visible: (root.sheet.shares ?? []).length > 0
-                text: "PDF zum Drucken erstellen"
-                onClicked: root.pdfRequested()
             }
 
             ErrorNote {
@@ -185,13 +180,21 @@ Item {
                                     spacing: 16
 
                                     Text {
+                                        Layout.maximumWidth: implicitWidth
                                         Layout.fillWidth: true
                                         text: line.modelData.name
-                                              + (line.modelData.number.length > 0
-                                                 ? "  ·  Nr. " + line.modelData.number : "")
                                         textFormat: Text.PlainText
                                         color: Theme.text
                                         wrapMode: Text.Wrap
+                                        font.pixelSize: Theme.fontNormal
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: line.modelData.number.length > 0
+                                              ? "Nr. " + line.modelData.number : ""
+                                        textFormat: Text.PlainText
+                                        color: Theme.textMuted
+                                        elide: Text.ElideRight
                                         font.pixelSize: Theme.fontNormal
                                     }
                                     Cell { text: line.modelData.end }

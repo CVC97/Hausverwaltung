@@ -6,6 +6,7 @@ T.AbstractButton {
     id: control
 
     property string symbol
+    property string number // steht an der Stelle des Symbols, meist leer
     property int indent: 0
     property bool current: false  // genau dieser Eintrag ist geöffnet
     property bool active: current // dieser Eintrag oder etwas darunter ist geöffnet
@@ -40,16 +41,27 @@ T.AbstractButton {
     Icon {
         id: icon
         anchors.left: parent.left
-        anchors.leftMargin: 24
+        anchors.leftMargin: 24 + control.indent
         anchors.verticalCenter: parent.verticalCenter
         visible: control.symbol.length > 0
         name: control.symbol
         size: 22
     }
 
+    // Endet, wo das Symbol enden würde, damit die Namen untereinander stehen.
     Text {
-        anchors.left: parent.left
-        anchors.leftMargin: 24 + control.indent + (icon.visible ? icon.width + 12 : 0)
+        anchors.right: icon.right
+        anchors.baseline: title.baseline
+        visible: control.number.length > 0
+        text: control.number
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontNormal
+    }
+
+    Text {
+        id: title
+        anchors.left: icon.right
+        anchors.leftMargin: 12
         anchors.right: arrow.visible ? arrow.left : parent.right
         anchors.rightMargin: arrow.visible ? 0 : 16
         anchors.verticalCenter: parent.verticalCenter

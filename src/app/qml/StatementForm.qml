@@ -336,15 +336,29 @@ FormPage {
             Layout.topMargin: index > 0 ? 24 : 0 // Mieter deutlich voneinander trennen
             spacing: 20
 
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: tenantRow.modelData.tenant + "  ·  " + tenantRow.modelData.place
-                      + (form.usesPersons ? "  ·  " + tenantRow.modelData.persons : "")
-                textFormat: Text.PlainText
-                color: Theme.text
-                wrapMode: Text.Wrap
-                font.pixelSize: Theme.fontNormal
-                font.weight: Font.DemiBold
+                spacing: 4
+
+                Text {
+                    Layout.fillWidth: true
+                    text: tenantRow.modelData.tenant
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontNormal
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: tenantRow.modelData.place
+                          + (form.usesPersons ? "  ·  " + tenantRow.modelData.persons : "")
+                    textFormat: Text.PlainText
+                    color: Theme.textMuted
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontNormal
+                }
             }
 
             TwoColumns {

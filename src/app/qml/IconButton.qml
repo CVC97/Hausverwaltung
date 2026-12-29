@@ -8,6 +8,7 @@ T.Button {
 
     property string symbol
     property bool primary: false
+    property bool opened: false // was der Knopf öffnet, ist gerade zu sehen
 
     readonly property bool accented: enabled && (hovered || down)
 
@@ -44,7 +45,7 @@ T.Button {
     }
 
     Tip {
-        visible: control.hovered || control.visualFocus
+        visible: !control.opened && (control.hovered || control.visualFocus)
         text: control.text
     }
 

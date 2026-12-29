@@ -13,6 +13,7 @@ Rectangle {
     property int conflictCount: 0 // offene Konflikte
     property bool landlordEnabled: true
     property bool dataAttention: false // Hinweis zur Datensicherung
+    property alias helpTopic: help.topic // Erklärung zur geöffneten Seite, siehe HelpTexts
 
     // Abstand der Knöpfe zu den senkrechten Linien. Das Symbol steht damit so weit rechts wie
     // der Inhalt darunter.
@@ -149,6 +150,23 @@ Rectangle {
 
         Item {
             Layout.fillWidth: true
+        }
+
+        IconButton {
+            id: helpButton
+            objectName: "helpButton"
+            symbol: "info"
+            text: "Erklärung zu dieser Seite"
+            enabled: help.help !== null
+            primary: help.visible
+            opened: help.visible
+            onClicked: help.toggle()
+
+            HelpPanel {
+                id: help
+                objectName: "helpPanel"
+                parent: helpButton
+            }
         }
 
         IconButton {

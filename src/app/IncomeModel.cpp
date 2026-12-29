@@ -26,17 +26,15 @@ QVariantMap sumMap(const Income::Sum &sum)
 
 QVariantMap lineMap(const Income::Line &line)
 {
-    QStringList details;
-    details << u"Nr. %1"_s.arg(line.apartment.number);
-    if (line.apartment.areaCenti)
-        details << Format::area(*line.apartment.areaCenti) + u" m²"_s;
-    if (const auto price = line.centsPerSquareMeter())
-        details << Format::money(*price) + u" €/m²"_s;
+    const auto price = line.centsPerSquareMeter();
     QVariantMap map{{u"apartmentId"_s, line.apartment.id},
                     {u"tenancyId"_s, line.tenancy ? line.tenancy->id : QString()},
-                    {u"title"_s, line.apartment.name + u"  ·  "_s
-                                     + (line.tenancy ? line.tenancy->tenant : u"nicht vermietet"_s)},
-                    {u"subtitle"_s, details.join(u"  ·  "_s)},
+                    {u"title"_s, line.apartment.name},
+                    {u"number"_s, QString::number(line.apartment.number)},
+                    {u"subtitle"_s, line.tenancy ? line.tenancy->tenant : u"nicht vermietet"_s},
+                    {u"area"_s, line.apartment.areaCenti
+                                    ? Format::area(*line.apartment.areaCenti) + u" m²"_s : QString()},
+                    {u"price"_s, price ? euro(*price) : QString()},
                     {u"change"_s, line.nextText()}};
     if (line.tenancy) {
         const Payment &payment = line.payment;

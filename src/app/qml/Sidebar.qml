@@ -42,6 +42,7 @@ Rectangle {
     }
 
     ListView {
+        id: list
         anchors.top: separator.bottom
         anchors.topMargin: 8
         anchors.bottom: parent.bottom
@@ -54,6 +55,10 @@ Rectangle {
             width: 8
         }
 
+        WheelScroll {
+            flickable: list
+        }
+
         delegate: NavigationItem {
             id: entry
 
@@ -63,7 +68,8 @@ Rectangle {
             required property string title
             readonly property bool isHouse: apartmentId.length === 0
 
-            // expandable und expanded kommen ebenfalls aus dem Modell.
+            // number, expandable und expanded kommen ebenfalls aus dem Modell.
+            required number
             required expandable
             required expanded
 
@@ -71,7 +77,7 @@ Rectangle {
             width: ListView.view.width
             text: title
             symbol: isHouse ? "house" : ""
-            indent: isHouse ? 0 : 34
+            indent: isHouse ? 0 : 24
             active: houseId === root.currentHouseId
                     && (isHouse || apartmentId === root.currentApartmentId)
             current: houseId === root.currentHouseId && apartmentId === root.currentApartmentId

@@ -27,12 +27,14 @@ Shape {
         "person": "M16 8 A4 4 0 1 1 8 8 A4 4 0 1 1 16 8 Z M4 21 V19 L8 15 H16 L20 19 V21",
         "bill": "M5 3 H19 V21 H5 Z M8 8 H16 M8 12 H16 M8 16 H12",
         "water": "M12 3 L17.4 10.6 A6.6 6.6 0 1 1 6.6 10.6 Z",
+        "printer": "M7 8 V3 H17 V8 M7 17 H3 V8 H21 V17 H17 M7 13 H17 V21 H7 Z",
         "letter": "M3 5 H21 V19 H3 Z M3 6 L12 13 L21 6",
         "disk": "M3 3 H17 L21 7 V21 H3 Z M7 3 V9 H16 V3 M7 21 V13 H17 V21",
         // Zwei gekreuzte Schwerter: Klinge, Parierstange, Griff.
         "swords": "M14.5 17 L4 6.5 V3 H7.5 L18 13.5 M19.5 12 L13 18.5 M16.5 15.5 L21 20 "
                   + "M14.5 6.5 L18 3 H20 V6.5 L16.5 10 M9.5 11.5 L6 15 M4.5 12 L11 18.5 "
                   + "M7.5 15.5 L3 20",
+        "info": "M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 Z M12 11 V17 M12 7 V9",
         "door": "M6 21 V3 H18 V21 M3 21 H21 M14 11 V13"
     })
 

@@ -20,6 +20,13 @@ ScrollPage {
     // Auf schmalen Fenstern stehen die Zahlen unter dem Namen statt daneben.
     readonly property bool narrow: width < 660
 
+    // Erst auf breiten Fenstern haben Fläche und Preis je m² eigene Spalten.
+    readonly property bool wide: width >= 960
+
+    property real numberWidth: 0 // Breite der längsten Wohnungsnummer
+    // Rückt Überschriften und Summen so weit ein wie die Beträge unter dem Namen.
+    readonly property real amountIndent: narrow ? numberWidth + 20 : 0
+
     component Amount: Text {
         Layout.fillWidth: root.narrow
         horizontalAlignment: Text.AlignRight
@@ -27,7 +34,8 @@ ScrollPage {
         font.pixelSize: Theme.fontNormal
     }
 
-    // Die vier Betragsspalten, in jeder Zeile gleich breit.
+    // Die Spalten mit Zahlen, in jeder Zeile gleich breit. Fläche und Preis sind grau, weil sie
+    // nicht zur Summe rechts gehören.
     component Amounts: RowLayout {
         id: amounts
 
@@ -38,6 +46,18 @@ ScrollPage {
         Layout.fillWidth: root.narrow
         spacing: 12
 
+        Amount {
+            Layout.preferredWidth: 105
+            visible: root.wide
+            text: amounts.values.area ?? ""
+            color: Theme.textMuted
+        }
+        Amount {
+            Layout.preferredWidth: 80
+            visible: root.wide
+            text: amounts.values.price ?? ""
+            color: Theme.textMuted
+        }
         Amount {
             Layout.preferredWidth: 95
             text: amounts.values.rent ?? ""
@@ -98,6 +118,7 @@ ScrollPage {
 
             Amounts {
                 objectName: sumRow.objectName + "Values"
+                Layout.leftMargin: root.amountIndent
                 values: sumRow.values
                 strong: true
             }
@@ -108,6 +129,8 @@ ScrollPage {
         Layout.fillWidth: true
         Layout.preferredHeight: 48 // so hoch wie in den Ansichten mit Plus
         title: "Einnahmen"
+        pdfText: (root.income.lines ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
+        onPdfRequested: root.pdfRequested()
     }
 
     // Der Monatsname hat einen festen Platz, damit die Pfeile beim Blättern nicht wandern.
@@ -147,13 +170,6 @@ ScrollPage {
             elide: Text.ElideRight
             font.pixelSize: Theme.fontNormal
         }
-    }
-
-    AppButton {
-        objectName: "pdfButton"
-        visible: (root.income.lines ?? []).length > 0
-        text: "PDF zum Drucken erstellen"
-        onClicked: root.pdfRequested()
     }
 
     ErrorNote {
@@ -205,8 +221,9 @@ ScrollPage {
             }
 
             Amounts {
+                Layout.leftMargin: root.amountIndent
                 color: Theme.textMuted
-                values: ({ rent: "Miete", garage: "Garage", ancillary: "Nebenkosten",
+                values: ({ area: "Fläche", price: "je m²", rent: "Miete", garage: "Garage", ancillary: "Nebenkosten",
                            total: "Gesamt" })
             }
         }
@@ -219,13 +236,15 @@ ScrollPage {
 
                 required property int index
                 required property var modelData
+                readonly property string details:
+                    modelData.area + (modelData.price.length > 0 ? ", " + modelData.price + "/m²" : "")
 
                 objectName: "incomeLine" + index
                 Layout.fillWidth: true
                 implicitHeight: content.implicitHeight + 28
                 hoverEnabled: true
                 text: modelData.title
-                Accessible.description: modelData.subtitle
+                Accessible.description: modelData.subtitle + " " + details
                 Keys.onReturnPressed: click()
                 Keys.onEnterPressed: click()
                 T.ContextMenu.onRequested: position =>
@@ -247,10 +266,24 @@ ScrollPage {
                     }
                 }
 
+                // Überall so breit wie die längste Nummer, damit die Namen untereinander stehen.
+                Text {
+                    id: numberText
+                    anchors.left: parent.left
+                    anchors.leftMargin: 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: root.numberWidth
+                    text: row.modelData.number
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontNormal
+                    onImplicitWidthChanged:
+                        root.numberWidth = Math.max(root.numberWidth, implicitWidth)
+                }
+
                 GridLayout {
                     id: content
 
-                    anchors.left: parent.left
+                    anchors.left: numberText.right
                     anchors.right: parent.right
                     anchors.leftMargin: 20
                     anchors.rightMargin: 20
@@ -275,10 +308,19 @@ ScrollPage {
 
                         Text {
                             Layout.fillWidth: true
-                            visible: text.length > 0
                             text: row.modelData.subtitle
+                            textFormat: Text.PlainText
                             color: Theme.textMuted
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
+                            font.pixelSize: Theme.fontNormal
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: !root.wide && text.length > 0
+                            text: row.details
+                            color: Theme.textMuted
+                            wrapMode: Text.Wrap
                             font.pixelSize: Theme.fontNormal
                         }
 
@@ -294,7 +336,7 @@ ScrollPage {
                     }
 
                     Amounts {
-                        visible: row.modelData.tenancyId.length > 0
+                        visible: root.wide || row.modelData.tenancyId.length > 0
                         values: row.modelData
                     }
                 }

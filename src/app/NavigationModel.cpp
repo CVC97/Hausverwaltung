@@ -26,6 +26,8 @@ QVariant NavigationModel::data(const QModelIndex &index, int role) const
         return row.apartmentId;
     case TitleRole:
         return row.title;
+    case NumberRole:
+        return row.number;
     case ExpandableRole:
         return row.expandable;
     case ExpandedRole:
@@ -39,6 +41,7 @@ QHash<int, QByteArray> NavigationModel::roleNames() const
     return {{HouseIdRole, "houseId"},
             {ApartmentIdRole, "apartmentId"},
             {TitleRole, "title"},
+            {NumberRole, "number"},
             {ExpandableRole, "expandable"},
             {ExpandedRole, "expanded"}};
 }
@@ -59,7 +62,8 @@ bool NavigationModel::load()
         if (!apartments)
             return false;
         for (const Apartment &apartment : *apartments)
-            rows.append({house.id, apartment.id, apartment.name});
+            rows.append({house.id, apartment.id, apartment.name, false, false,
+                         QString::number(apartment.number)});
     }
     setRows(rows);
     return true;

@@ -17,6 +17,7 @@ public:
         HouseIdRole = Qt::UserRole + 1,
         ApartmentIdRole, // leer bei einem Haus
         TitleRole,
+        NumberRole, // leer bei einem Haus: Neben dem Namen sähe sie wie die Hausnummer aus
         ExpandableRole,
         ExpandedRole,
     };
@@ -39,6 +40,7 @@ private:
         QString title;
         bool expandable = false;
         bool expanded = false;
+        QString number = {};
 
         bool sameItem(const Row &other) const
         {

@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Überschrift und ein Knopf, meist das Plus, verbunden durch eine Linie.
+// Überschrift und ein Knopf, meist das Plus, verbunden durch eine Linie. Davor kann ein Drucker
+// stehen, der ein PDF erstellt.
 RowLayout {
     id: root
 
@@ -9,7 +10,10 @@ RowLayout {
     property string symbol: "plus"
     property string actionText // leer, wenn es hier nichts zu tun gibt
 
+    property string pdfText // leer, wenn es hier kein PDF gibt
+
     signal actionRequested()
+    signal pdfRequested()
 
     spacing: Theme.spacing
 
@@ -24,6 +28,15 @@ RowLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 2
         color: Theme.accent
+    }
+
+    IconButton {
+        objectName: "pdfButton"
+        visible: root.pdfText.length > 0
+        symbol: "printer"
+        text: root.pdfText
+        primary: true
+        onClicked: root.pdfRequested()
     }
 
     IconButton {

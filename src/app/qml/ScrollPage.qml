@@ -26,6 +26,7 @@ Flickable {
             parent = parent.parent
         if (!parent)
             return
+        wheel.stop()
         const margin = 40 // damit auch die Beschriftung über dem Feld zu sehen ist
         const top = focusItem.mapToItem(content, 0, 0).y
         const lowest = Math.max(0, contentHeight - height)
@@ -39,6 +40,11 @@ Flickable {
     clip: true
 
     T.ScrollBar.vertical: AppScrollBar {}
+
+    WheelScroll {
+        id: wheel
+        flickable: root
+    }
 
     ColumnLayout {
         id: content

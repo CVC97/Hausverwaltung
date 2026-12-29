@@ -38,6 +38,8 @@ set(qml_files
     qml/DataPage.qml
     qml/ErrorNote.qml
     qml/HandCursor.qml
+    qml/HelpPanel.qml
+    qml/HelpTexts.qml
     qml/Icon.qml
     qml/IconButton.qml
     qml/IncomeView.qml
@@ -63,6 +65,7 @@ set(qml_files
     qml/Tip.qml
     qml/WaterForm.qml
     qml/WaterPage.qml
+    qml/WheelScroll.qml
     qml/YearBar.qml
 )
 foreach(file IN LISTS qml_files)

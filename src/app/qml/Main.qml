@@ -74,6 +74,28 @@ Window {
         return result
     }
 
+    // Welche Erklärung hinter dem „i“ steht, siehe HelpTexts.
+    readonly property string helpTopic: {
+        switch (page.sourceComponent) {
+        case housesPage: return "houses"
+        case housePage: return view === "income" ? "income" : view === "water" ? "waterYears"
+                               : view === "statements" ? "statementYears" : "apartments"
+        case apartmentPage: return "apartment"
+        case tenancyPage: return "tenant"
+        case waterPage: return "water"
+        case statementPage: return "statement"
+        case conflictsPage: return "conflicts"
+        case landlordForm: return "landlord"
+        case dataPage: return "data"
+        case houseForm: return "houseForm"
+        case apartmentForm: return "apartmentForm"
+        case tenancyForm: return "tenancyForm"
+        case statementForm: return "statementForm"
+        case waterForm: return "waterForm"
+        }
+        return ""
+    }
+
     // --- Orte ---
 
     // Ein Ort: die Übersicht (alles leer), ein Haus, eine Wohnung, ein Mieter oder die
@@ -489,6 +511,7 @@ Window {
             landlordEnabled: window.startupError.length === 0
             onLandlordRequested: window.leave(window.editLandlord)
             onThemeToggled: settings.dark = !settings.dark
+            helpTopic: window.helpTopic
         }
 
         Sidebar {
@@ -588,8 +611,7 @@ Window {
 
         HousePage {
             title: window.house.name ?? ""
-            subtitle: "Nr. " + (window.house.number ?? "")
-                      + (window.house.address ? "  ·  " + window.house.address : "")
+            subtitle: window.house.address ?? ""
             view: window.view
             content: window.view === "income" ? incomeView : window.view === "water" ? waterView
                      : window.view === "statements" ? statementsView : apartmentsView
@@ -726,8 +748,7 @@ Window {
             symbol: "door"
             parentTitle: window.house.name ?? ""
             title: window.apartment.name ?? ""
-            subtitle: "Nr. " + (window.apartment.number ?? "") + "  ·  "
-                      + (area.length > 0 ? "Wohnfläche: " + area + " m²" : "Wohnfläche fehlt")
+            subtitle: area.length > 0 ? "Wohnfläche: " + area + " m²" : "Wohnfläche fehlt"
             listTitle: "Mieter"
             newText: "Mieter eintragen"
             emptyText: "Für diese Wohnung ist noch kein Mieter eingetragen."

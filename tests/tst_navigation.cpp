@@ -48,6 +48,12 @@ private slots:
         QVERIFY(apartments.numbering(a.id).setOrder({two.id, one.id})); // wandert nach oben
         QVERIFY(model.load());
         QCOMPARE(titles(), u"A a0 a1 B"_s);
+        const auto number = [&model](int row) {
+            return model.data(model.index(row), NavigationModel::NumberRole).toString();
+        };
+        QCOMPARE(number(0), QString()); // nur Wohnungen
+        QCOMPARE(number(1), u"2"_s);
+        QCOMPARE(number(2), u"1"_s);
 
         model.toggle(a.id);
         QCOMPARE(titles(), u"A B"_s);

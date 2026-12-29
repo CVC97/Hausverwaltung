@@ -16,8 +16,9 @@ public:
 
     // month ist „JJJJ-MM“, leer = der laufende. Ergebnis: { month, previous, next, monthName,
     // year, summary, problems, lines, monthSum, yearSum, yearRent }. lines hat je Mieter
-    // { apartmentId, tenancyId, title, subtitle, change, rent, garage, ancillary, total }, die
-    // Summen { rent, garage, ancillary, total }.
+    // { apartmentId, tenancyId, title, number, subtitle, area, price, change, rent,
+    // garage, ancillary, total }, price ist die Miete je m². Die Summen haben
+    // { rent, garage, ancillary, total }.
     Q_INVOKABLE QVariantMap of(const QString &houseId, const QString &month);
 
     // Der Tag, für den month gilt.

@@ -52,6 +52,8 @@ Item {
                 actionText: root.year.length > 0
                             ? "Kosten und Angaben für " + root.year + " bearbeiten" : ""
                 onActionRequested: root.statementEditRequested()
+                pdfText: root.billing.complete === true ? "PDF für den Mieter erstellen" : ""
+                onPdfRequested: root.pdfRequested()
             }
 
             YearBar {
@@ -80,14 +82,7 @@ Item {
                          ? "Diese Abrechnung ist noch unvollständig. Was fehlt, steht beim "
                            + "jeweiligen Posten. Personenzahlen tragen Sie beim Mieter ein, "
                            + "alles andere über den Stift neben „Abrechnung“. "
-                           + "Danach lässt sich das PDF erstellen." : ""
-            }
-
-            AppButton {
-                objectName: "pdfButton"
-                visible: root.billing.complete === true
-                text: "PDF für den Mieter erstellen"
-                onClicked: root.pdfRequested()
+                           + "Danach erscheint dort auch der Drucker, mit dem Sie das PDF erstellen." : ""
             }
 
             ErrorNote {
