@@ -5,6 +5,7 @@
 #include <QString>
 
 #include <optional>
+#include <utility>
 
 // Verteilungsschlüssel: wonach ein Posten auf die Mieter verteilt wird.
 enum class CostKey {
@@ -38,6 +39,11 @@ struct TenantValues
     std::optional<qint64> heatingPrepaidCents = {};
 };
 
+// Ein Leerstand innerhalb eines Jahres: die Wohnung und der Mieter, der davor ausgezogen ist,
+// leer, wenn die Wohnung schon am 1. Januar leer stand. Ohne Datum, damit eine spätere Korrektur
+// von Einzug oder Auszug die eingetragenen Beträge nicht verwaist.
+using VacancyKey = std::pair<QString, QString>;
+
 // Abrechnung eines Hauses für ein Kalenderjahr.
 struct Statement
 {
@@ -46,4 +52,6 @@ struct Statement
     int year = 0;
     QList<Cost> costs;
     QHash<QString, TenantValues> tenants; // Schlüssel: ID des Mietverhältnisses
+    // Heizkosten in Cent, die der Messdienst für einen Leerstand berechnet.
+    QHash<VacancyKey, qint64> vacancies;
 };

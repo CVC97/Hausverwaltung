@@ -302,7 +302,7 @@ FormPage {
 
             Layout.fillWidth: true
             Layout.topMargin: 24
-            spacing: 20
+            spacing: Theme.fieldSpacing
             monthInput: monthField.input
 
             RowLayout {

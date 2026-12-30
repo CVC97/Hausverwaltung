@@ -30,7 +30,21 @@ FormPage {
     readonly property bool usesPersons: usedKeys.includes(personsKey)
     readonly property bool usesWater: usedKeys.includes(waterKey)
     readonly property bool usesHeating: usedKeys.includes(heatingKey)
+    // Mieter und dazwischen jeder Leerstand, für den der Messdienst auch Heizkosten berechnet.
     readonly property var tenants: model.tenants(yearField.text)
+    readonly property bool hasTenants: tenants.some(tenant => !tenant.vacant)
+    readonly property bool hasVacancies: usesHeating && tenants.some(tenant => tenant.vacant)
+
+    // costs und entries melden Änderungen nicht von selbst. revision zählt mit, damit sich der
+    // Vergleich der Heizkosten beim Tippen erneuert.
+    property int revision: 0
+    readonly property var heatingCheck: {
+        revision
+        const totals = costs.filter(cost => cost.key === heatingKey)
+        return totals.length !== 1 ? null
+            : model.heatingCheck(totals[0].amount,
+                                 tenants.map(tenant => entries[tenant.id]?.heating ?? ""))
+    }
 
     function updateKeys() {
         usedKeys = costs.map(cost => cost.key).concat(waterPosition >= 0 ? [waterCostKey] : [])
@@ -56,6 +70,7 @@ FormPage {
         const entry = entries[tenancyId] ?? {}
         entry[field] = text
         entries[tenancyId] = entry
+        ++revision
         edited()
     }
 
@@ -194,6 +209,7 @@ FormPage {
                         onActivated: {
                             form.costs[costRow.index].key = currentValue
                             form.updateKeys()
+                            ++form.revision
                             form.edited()
                         }
                     }
@@ -209,6 +225,7 @@ FormPage {
                     text: costRow.modelData.amount
                     onEdited: {
                         form.costs[costRow.index].amount = text
+                        ++form.revision
                         form.edited()
                     }
                     // Die Namen stehen meist schon da, deshalb direkt zum nächsten Betrag.
@@ -314,12 +331,22 @@ FormPage {
 
     FormSection {
         title: "Angaben je Mieter"
-        hint: form.tenants.length === 0
+        hint: !form.hasTenants
               ? "In diesem Jahr ist in diesem Haus kein Mieter eingetragen."
               : "Vorauszahlungen sind die Beträge für das ganze Jahr in €. Stehen beim Mieter "
                 + "Monatsbeträge, sind sie schon ausgefüllt. Gab es keine, tragen Sie bitte 0 ein. "
                 + "Die Personenzahl steht beim Mieter und lässt sich dort über "
                 + "„Bearbeiten“ ändern."
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: form.hasVacancies
+        text: "Bei LEERSTAND gehören die Heizkosten hinein, die der Messdienst für die leere "
+              + "Wohnung berechnet. Sie bleiben beim Vermieter. Gab es keine, tragen Sie bitte 0 ein."
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontNormal
+        wrapMode: Text.WordWrap
     }
 
     Repeater {
@@ -333,8 +360,16 @@ FormPage {
             readonly property var entry: form.entries[modelData.id] ?? ({})
 
             Layout.fillWidth: true
-            Layout.topMargin: index > 0 ? 24 : 0 // Mieter deutlich voneinander trennen
-            spacing: 20
+            Layout.topMargin: 12 // Mieter deutlich voneinander trennen
+            visible: !modelData.vacant || form.usesHeating
+            spacing: Theme.fieldSpacing
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 12
+                Layout.preferredHeight: Theme.line(1)
+                color: Theme.border
+            }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -353,7 +388,8 @@ FormPage {
                 Text {
                     Layout.fillWidth: true
                     text: tenantRow.modelData.place
-                          + (form.usesPersons ? "  ·  " + tenantRow.modelData.persons : "")
+                          + (form.usesPersons && !tenantRow.modelData.vacant
+                             ? "  ·  " + tenantRow.modelData.persons : "")
                     textFormat: Text.PlainText
                     color: Theme.textMuted
                     wrapMode: Text.Wrap
@@ -378,7 +414,7 @@ FormPage {
                 AppTextField {
                     objectName: "water" + tenantRow.index
                     Layout.fillWidth: true
-                    visible: form.usesWater
+                    visible: form.usesWater && !tenantRow.modelData.vacant
                     label: "Wasser in m³"
                     kind: InputRule.Volume
                     hint: tenantRow.modelData.water.length > 0
@@ -389,42 +425,81 @@ FormPage {
                 }
 
                 EmptyColumn {
-                    visible: form.usesHeating !== form.usesWater
+                    visible: tenantRow.modelData.vacant || form.usesHeating !== form.usesWater
                 }
             }
 
-            // Steht immer da, auch ohne Abweichung, damit beim Eintragen nichts springt.
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                visible: tenantRow.modelData.operatingPrepaid.length > 0
-                text: "Vereinbart beim Mieter: Betriebskosten " + tenantRow.modelData.operatingPrepaid
-                      + " €, Heizkosten " + tenantRow.modelData.heatingPrepaid + " €"
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontNormal
-                wrapMode: Text.WordWrap
-            }
+                visible: !tenantRow.modelData.vacant
+                spacing: 8
 
-            TwoColumns {
-                AppTextField {
-                    objectName: "operatingPrepaid" + tenantRow.index
-                    Layout.fillWidth: true
-                    label: "Vorauszahlung Betriebskosten"
-                    kind: InputRule.Money
-                    text: tenantRow.entry.operatingPrepaid || tenantRow.modelData.operatingPrepaid
-                    onEdited: form.setEntry(tenantRow.modelData.id, "operatingPrepaid", text)
-                    onAccepted: form.advance(input)
+                TwoColumns {
+                    AppTextField {
+                        objectName: "operatingPrepaid" + tenantRow.index
+                        Layout.fillWidth: true
+                        label: "Vorauszahlung Betriebskosten"
+                        kind: InputRule.Money
+                        text: tenantRow.entry.operatingPrepaid || tenantRow.modelData.operatingPrepaid
+                        onEdited: form.setEntry(tenantRow.modelData.id, "operatingPrepaid", text)
+                        onAccepted: form.advance(input)
+                    }
+
+                    AppTextField {
+                        objectName: "heatingPrepaid" + tenantRow.index
+                        Layout.fillWidth: true
+                        label: "Vorauszahlung Heizkosten"
+                        kind: InputRule.Money
+                        text: tenantRow.entry.heatingPrepaid || tenantRow.modelData.heatingPrepaid
+                        onEdited: form.setEntry(tenantRow.modelData.id, "heatingPrepaid", text)
+                        onAccepted: form.advance(input)
+                    }
                 }
 
-                AppTextField {
-                    objectName: "heatingPrepaid" + tenantRow.index
+                // Steht immer da, auch ohne Abweichung, damit beim Eintragen nichts springt.
+                Text {
                     Layout.fillWidth: true
-                    label: "Vorauszahlung Heizkosten"
-                    kind: InputRule.Money
-                    text: tenantRow.entry.heatingPrepaid || tenantRow.modelData.heatingPrepaid
-                    onEdited: form.setEntry(tenantRow.modelData.id, "heatingPrepaid", text)
-                    onAccepted: form.advance(input)
+                    visible: tenantRow.modelData.operatingPrepaid.length > 0
+                    text: "Vereinbart beim Mieter: Betriebskosten " + tenantRow.modelData.operatingPrepaid
+                          + " €, Heizkosten " + tenantRow.modelData.heatingPrepaid + " €"
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.WordWrap
                 }
             }
+        }
+    }
+
+    // Zeigt beim Eintragen, ob ein Betrag fehlt oder vertippt ist.
+    ColumnLayout {
+        objectName: "heatingCheck"
+        Layout.fillWidth: true
+        Layout.topMargin: 12
+        visible: form.heatingCheck !== null && form.tenants.length > 0
+        spacing: 4
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 16
+            Layout.preferredHeight: Theme.line(2)
+            color: Theme.text
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: form.heatingCheck?.sum ?? ""
+            color: Theme.text
+            font.pixelSize: Theme.fontNormal
+            font.weight: Font.DemiBold
+            wrapMode: Text.WordWrap
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: form.heatingCheck?.rest ?? ""
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontNormal
+            wrapMode: Text.WordWrap
         }
     }
 }

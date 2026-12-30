@@ -1,5 +1,7 @@
 #include "Billing.h"
 
+#include "Format.h"
+
 #include <algorithm>
 
 namespace {
@@ -89,6 +91,31 @@ QList<Tenancy> Billing::inYear(const QList<Tenancy> &tenancies, const QString &a
     return result;
 }
 
+QList<Billing::Vacancy> Billing::vacancies(QList<Tenancy> tenancies, const QDate &from,
+                                           const std::optional<QDate> &to)
+{
+    std::sort(tenancies.begin(), tenancies.end(),
+              [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
+    QList<Vacancy> result;
+    QString before;
+    QDate begin = from; // der erste Tag, für den noch kein Mieter gefunden ist
+    for (const Tenancy &tenancy : std::as_const(tenancies)) {
+        if (tenancy.end && *tenancy.end < from)
+            continue;
+        if (to && tenancy.start > *to)
+            break;
+        if (tenancy.start > begin)
+            result.append({before, begin, tenancy.start.addDays(-1)});
+        if (!tenancy.end)
+            return result;
+        before = tenancy.id;
+        begin = tenancy.end->addDays(1);
+    }
+    if (!to || begin <= *to)
+        result.append({before, begin, to});
+    return result;
+}
+
 std::optional<Billing::Prepaid> Billing::agreedPrepaid(const Tenancy &tenancy, int year)
 {
     if (!inYear(tenancy, year))
@@ -140,6 +167,19 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
     for (const Apartment &apartment : apartments) {
         areas.insert(apartment.id, apartment.areaCenti.value_or(0));
         const QList<Tenancy> here = inYear(tenancies, apartment.id, statement.year);
+        const QList<Vacancy> gaps = vacancies(here, result.from, result.to);
+        for (const Vacancy &gap : gaps) {
+            VacantShare vacant{apartment.id, apartment.name, gap, {}, result.shares.size()};
+            vacant.position += std::count_if(here.begin(), here.end(), [&](const Tenancy &tenancy) {
+                return tenancy.start < gap.from;
+            });
+            const auto heating = statement.vacancies.constFind(vacant.key());
+            if (heating != statement.vacancies.constEnd()) {
+                vacant.heatingCents = *heating;
+                heatingSum += *heating;
+            }
+            result.vacancies.append(vacant);
+        }
         for (const Tenancy &tenancy : here) {
             Share share;
             share.tenancy = tenancy;
@@ -246,9 +286,19 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             share.lines.append(line);
         }
 
+        // Die Briefe der Mieter hängen davon nicht ab, deshalb gelten sie weiter als vollständig.
+        if (cost.key == CostKey::Heating && cost.amountCents) {
+            for (const VacantShare &vacant : std::as_const(result.vacancies)) {
+                if (!vacant.heatingCents)
+                    addProblem(QStringLiteral("Heizkosten fehlen: Leerstand %1, %2 bis %3")
+                                   .arg(vacant.apartmentName, Format::date(vacant.vacancy.from),
+                                        Format::date(*vacant.vacancy.to)));
+            }
+        }
+
         // Tippfehler fallen am ehesten auf, wenn mehr verteilt würde, als da ist.
         if (cost.key == CostKey::Heating && cost.amountCents && heatingSum > *cost.amountCents)
-            addProblem(QStringLiteral("Die Heizkosten der Mieter sind zusammen höher als der "
+            addProblem(QStringLiteral("Die einzelnen Heizkosten sind zusammen höher als der "
                                       "Gesamtbetrag: %1").arg(cost.name));
     }
 

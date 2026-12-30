@@ -4,6 +4,7 @@ import QtQuick.Templates as T
 
 // Liste anklickbarer Zeilen für jedes Modell vom Typ ListModel. Sie ist so hoch wie ihr
 // Inhalt; gescrollt wird die ganze Seite.
+// Eine Zeile ohne itemId, z. B. ein Leerstand, steht nur zur Übersicht da.
 // Mit sortable lässt sich jede Zeile verschieben: links, bis einschließlich der Nummer, mit der
 // Maus (der Mauszeiger zeigt es) oder mit Alt und den Pfeiltasten.
 ListView {
@@ -107,6 +108,7 @@ ListView {
         required property string detail
         required property string number
 
+        readonly property bool openable: itemId.length > 0
         readonly property bool lifted: root.draggedRow === row
         // Beim Ziehen ist nur die gezogene Zeile hervorgehoben.
         readonly property bool marked: lifted || (!root.dragging && (hovered || down))
@@ -114,6 +116,7 @@ ListView {
         objectName: "row" + index
         width: root.width
         height: root.rowHeight
+        enabled: openable
         z: lifted ? 1 : 0
         transform: Translate { y: row.lifted ? root.dragY - row.y : 0 }
         hoverEnabled: true
@@ -133,7 +136,10 @@ ListView {
         onClicked: root.opened(itemId)
 
         background: Rectangle {
-            color: row.marked ? Theme.surfaceHover : Theme.surface
+            color: row.marked ? Theme.surfaceHover : row.openable ? Theme.surface : "transparent"
+            border.width: row.openable ? 0 : Theme.line(1)
+            border.pixelAligned: false
+            border.color: Theme.surfaceHover
 
             Behavior on color {
                 ColorAnimation { duration: Theme.fadeDuration }
@@ -206,6 +212,7 @@ ListView {
             anchors.right: parent.right
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
+            visible: row.openable // der Platz bleibt, damit die Zusätze untereinander stehen
             name: "right"
             size: 20
         }

@@ -83,7 +83,8 @@ QtObject {
 
         apartment: {
             title: "Wohnung",
-            about: "Alle Mieter dieser Wohnung, auch frühere.",
+            about: "Alle Mieter dieser Wohnung, auch frühere. LEERSTAND steht für die Zeit "
+                   + "dazwischen und ergibt sich aus Auszug und Einzug.",
             actions: ["Mieter anklicken: seine Abrechnungen",
                       "Mieterwechsel: beim bisherigen Mieter den Auszug eintragen, dann den neuen "
                       + "über das Plus anlegen"],
@@ -160,7 +161,9 @@ QtObject {
             about: "Oben die Kosten des ganzen Hauses, unten die Angaben zu jedem Mieter. Fehlt noch "
                    + "eine Rechnung, können Sie trotzdem speichern und sie später ergänzen.",
             actions: ["Eingabetaste: zum nächsten Feld, nach dem letzten wird gespeichert",
-                      "Vorauszahlung leeren: Es gelten wieder die vereinbarten Monatsbeträge"],
+                      "Vorauszahlung leeren: Es gelten wieder die vereinbarten Monatsbeträge",
+                      "LEERSTAND: die Heizkosten des Messdienstes für die leere Wohnung. Ganz "
+                      + "unten steht, ob alle Heizkosten zugeordnet sind"],
             symbols: [{ symbol: "plus", text: "Weiteren Posten hinzufügen" }]
         },
         waterForm: {

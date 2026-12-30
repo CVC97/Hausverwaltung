@@ -24,17 +24,21 @@ public:
     Q_INVOKABLE QVariantList years(const QString &tenancyId = {});
 
     // values enthält year, costs als Liste von { name, key, amount, isWater } und tenants
-    // als { <ID des Mieters>: { heating, water,
-    // operatingPrepaid, heatingPrepaid } }.
+    // als { <ID aus tenants()>: { heating, water,
+    // operatingPrepaid, heatingPrepaid } }, bei einem Leerstand nur heating.
     Q_INVOKABLE QVariantMap values(const QString &id);
     // Vorschlag für eine neue Abrechnung: Posten und Schlüssel wie im letzten Jahr.
     Q_INVOKABLE QVariantMap defaults();
-    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, tenant, place, persons,
+    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, vacant, tenant, place, persons,
     // operatingPrepaid, heatingPrepaid, water }. Die Vorauszahlungen ergeben sich aus den
-    // Monatsbeträgen, water aus den Wasserständen; leer, wenn es keine gibt.
+    // Monatsbeträgen, water aus den Wasserständen; leer, wenn es keine gibt. Dazwischen steht
+    // jeder Leerstand mit vacant = true, apartmentId und afterTenancyId.
     Q_INVOKABLE QVariantList tenants(const QString &year);
     // Verteilungsschlüssel zur Auswahl, als Liste von { value, text }.
     Q_INVOKABLE QVariantList keys() const;
+    // Vergleicht die einzelnen Heizkosten mit dem Gesamtbetrag, als { sum, rest }. Alles so,
+    // wie es in den Feldern steht; Ungültiges zählt nicht.
+    Q_INVOKABLE QVariantMap heatingCheck(const QString &total, const QStringList &amounts) const;
 
     Q_INVOKABLE QString save(const QVariantMap &values);
     Q_INVOKABLE QString removeText(const QString &id) const;

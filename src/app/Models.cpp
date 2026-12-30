@@ -1,5 +1,6 @@
 #include "Models.h"
 
+#include "Billing.h"
 #include "Format.h"
 
 #include <algorithm>
@@ -349,8 +350,28 @@ bool TenancyModel::load(const QString &apartmentId)
     m_apartmentId = apartmentId;
     m_tenancies = *tenancies;
     const QDate today = QDate::currentDate();
+    // Was vor dem ersten eingetragenen Mieter war, ist nicht bekannt.
+    const QList<Billing::Vacancy> gaps = m_tenancies.isEmpty()
+        ? QList<Billing::Vacancy>()
+        : Billing::vacancies(m_tenancies, m_tenancies.constLast().start);
     QList<Row> rows;
+    // Zeilen ohne ID lassen sich nicht öffnen. Der neueste Eintrag steht oben, ein Leerstand
+    // also über dem Mieter, der davor ausgezogen ist.
+    const auto addVacancy = [&](const QString &afterTenancyId) {
+        for (const Billing::Vacancy &gap : gaps) {
+            if (gap.afterTenancyId != afterTenancyId)
+                continue;
+            const QString from = Format::date(gap.from);
+            const bool upcoming = gap.from > today;
+            const bool ended = gap.to && *gap.to < today;
+            rows.append({{}, u"LEERSTAND"_s,
+                         gap.to ? u"%1 bis %2"_s.arg(from, Format::date(*gap.to))
+                                : (upcoming ? u"ab %1"_s : u"seit %1"_s).arg(from),
+                         upcoming ? u"Zukünftig"_s : ended ? QString() : u"Aktuell"_s});
+        }
+    };
     for (const Tenancy &tenancy : std::as_const(m_tenancies)) {
+        addVacancy(tenancy.id);
         const bool upcoming = tenancy.start > today;
         const bool ended = tenancy.end && *tenancy.end < today;
         const QString text = upcoming && !tenancy.end

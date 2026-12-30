@@ -48,7 +48,7 @@ Cells cellsOf(const Income::Line &line)
     cells[1] = line.apartment.name;
     cells[3] = line.apartment.areaCenti ? Format::area(*line.apartment.areaCenti) : QString();
     if (!line.tenancy) {
-        cells[2] = u"nicht vermietet"_s;
+        cells[2] = u"LEERSTAND"_s;
         return cells;
     }
     const Payment &payment = line.payment;

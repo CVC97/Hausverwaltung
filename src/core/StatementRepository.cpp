@@ -123,6 +123,17 @@ std::optional<Statement> StatementRepository::find(const QString &id)
         values.heatingPrepaidCents = number(query, 4);
         statement.tenants.insert(query.value(0).toString(), values);
     }
+
+    query.prepare(QStringLiteral("SELECT apartment_id, after_tenancy_id, heating_cents"
+                                 " FROM vacancy_value WHERE statement_id = ?"));
+    query.addBindValue(id);
+    if (!query.exec()) {
+        m_error = query.lastError().text();
+        return std::nullopt;
+    }
+    while (query.next())
+        statement.vacancies.insert({query.value(0).toString(), query.value(1).toString()},
+                                   query.value(2).toLongLong());
     return statement;
 }
 
@@ -205,7 +216,8 @@ bool StatementRepository::write(const Statement &statement, const QString &id, b
         return false;
     }
 
-    for (const QString &table : {QStringLiteral("cost"), QStringLiteral("tenant_values")}) {
+    for (const QString &table : {QStringLiteral("cost"), QStringLiteral("tenant_values"),
+                                 QStringLiteral("vacancy_value")}) {
         query.prepare(QStringLiteral("DELETE FROM %1 WHERE statement_id = ?").arg(table));
         query.addBindValue(id);
         if (!run())
@@ -237,6 +249,19 @@ bool StatementRepository::write(const Statement &statement, const QString &id, b
         query.addBindValue(toVariant(it->waterMilli));
         query.addBindValue(toVariant(it->operatingPrepaidCents));
         query.addBindValue(toVariant(it->heatingPrepaidCents));
+        if (!run())
+            return false;
+    }
+
+    for (auto it = statement.vacancies.begin(); it != statement.vacancies.end(); ++it) {
+        const auto &[apartmentId, afterTenancyId] = it.key();
+        query.prepare(QStringLiteral(
+            "INSERT INTO vacancy_value (statement_id, apartment_id, after_tenancy_id,"
+            " heating_cents) VALUES (?, ?, ?, ?)"));
+        query.addBindValue(id);
+        query.addBindValue(apartmentId);
+        query.addBindValue(afterTenancyId.isEmpty() ? QVariant() : QVariant(afterTenancyId));
+        query.addBindValue(it.value());
         if (!run())
             return false;
     }

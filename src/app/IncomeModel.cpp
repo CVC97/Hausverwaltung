@@ -31,7 +31,7 @@ QVariantMap lineMap(const Income::Line &line)
                     {u"tenancyId"_s, line.tenancy ? line.tenancy->id : QString()},
                     {u"title"_s, line.apartment.name},
                     {u"number"_s, QString::number(line.apartment.number)},
-                    {u"subtitle"_s, line.tenancy ? line.tenancy->tenant : u"nicht vermietet"_s},
+                    {u"subtitle"_s, line.tenancy ? line.tenancy->tenant : u"LEERSTAND"_s},
                     {u"area"_s, line.apartment.areaCenti
                                     ? Format::area(*line.apartment.areaCenti) + u" m²"_s : QString()},
                     {u"price"_s, price ? euro(*price) : QString()},

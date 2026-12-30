@@ -66,12 +66,33 @@ struct Share
     }
 };
 
+// Zeitraum, in dem eine Wohnung nicht vermietet ist.
+struct Vacancy
+{
+    QString afterTenancyId; // wer davor ausgezogen ist, leer am Anfang des Zeitraums
+    QDate from;
+    std::optional<QDate> to; // leer, solange kein neuer Mieter eingetragen ist
+};
+
+// Leerstand im Jahr der Abrechnung. Seine Heizkosten trägt der Vermieter.
+struct VacantShare
+{
+    QString apartmentId;
+    QString apartmentName;
+    Vacancy vacancy; // to ist immer gesetzt
+    std::optional<qint64> heatingCents;
+    qsizetype position = 0; // steht vor dem Mieter mit diesem Platz in Result::shares
+
+    VacancyKey key() const { return {apartmentId, vacancy.afterTenancyId}; }
+};
+
 struct Result
 {
     QDate from;
     QDate to;
     int days = 0;
     QList<Share> shares; // nach Wohnung, dann nach Einzug
+    QList<VacantShare> vacancies; // in derselben Reihenfolge
     qint64 totalCents = 0;
     qint64 distributedCents = 0;
     QStringList problems; // fehlende oder widersprüchliche Angaben, ohne Wiederholungen
@@ -85,6 +106,11 @@ bool inYear(const Tenancy &tenancy, int year);
 
 // Alle, die in dem Jahr in der Wohnung gewohnt haben, nach Einzug.
 QList<Tenancy> inYear(const QList<Tenancy> &tenancies, const QString &apartmentId, int year);
+
+// Die Lücken zwischen den Mietern einer Wohnung, die älteste zuerst. Ohne to reicht der
+// Zeitraum unbegrenzt in die Zukunft.
+QList<Vacancy> vacancies(QList<Tenancy> tenancies, const QDate &from,
+                         const std::optional<QDate> &to = {});
 
 // Summe der Monatsbeträge im Jahr. Jeder angefangene Monat zählt voll. Leer, wenn für einen
 // Monat die Nebenkosten oder deren Aufteilung fehlen.

@@ -219,7 +219,7 @@ private slots:
                   u"INSERT INTO apartment (id, house_id, name) VALUES ('a', '%1', 'Wohnung 2'),"
                   u" ('b', '%1', '2. OG'), ('c', '%1', '1. OG rechts'), ('d', '%1', '1. OG links'),"
                   u" ('e', '%1', 'EG'), ('f', '%1', 'EG')"_s.arg(house),
-                  u"ALTER TABLE tenancy DROP COLUMN title"_s,
+                  u"DROP TABLE vacancy_value"_s, u"ALTER TABLE tenancy DROP COLUMN title"_s,
                   u"PRAGMA user_version = 10"_s})
                 QVERIFY2(query.exec(statement), qPrintable(statement));
         }
@@ -539,6 +539,96 @@ private slots:
         QCOMPARE(result.days, 366);
         QCOMPARE(result.distributedCents, 10000);
         QCOMPARE(result.totalCents, 20000);
+    }
+
+    void vacanciesAreTheGapsBetweenTenants()
+    {
+        const Tenancy a{u"a"_s, {}, u"A"_s, {2024, 3, 1}, QDate(2025, 3, 31)};
+        const Tenancy b{u"b"_s, {}, u"B"_s, {2025, 5, 1}, QDate(2025, 8, 31)};
+        const Tenancy c{u"c"_s, {}, u"C"_s, {2025, 9, 1}, QDate(2025, 11, 30)};
+        const Tenancy d{u"d"_s, {}, u"D"_s, {2026, 2, 1}, {}};
+        const auto text = [](const QList<Billing::Vacancy> &gaps) {
+            QStringList parts;
+            for (const Billing::Vacancy &gap : gaps)
+                parts << gap.afterTenancyId + u":"_s + Format::date(gap.from) + u"-"_s
+                        + (gap.to ? Format::date(*gap.to) : QString());
+            return parts.join(u" "_s);
+        };
+        const auto inYear = [&](const QList<Tenancy> &tenancies, int year) {
+            return text(Billing::vacancies(tenancies, {year, 1, 1}, QDate(year, 12, 31)));
+        };
+        const QList<Tenancy> all{d, b, a, c}; // die Reihenfolge ist egal
+        QCOMPARE(inYear(all, 2025), u"a:01.04.2025-30.04.2025 c:01.12.2025-31.12.2025"_s);
+        QCOMPARE(inYear(all, 2024), u":01.01.2024-29.02.2024"_s);
+        QCOMPARE(inYear(all, 2026), u":01.01.2026-31.01.2026"_s);
+        QCOMPARE(inYear(all, 2027), QString());
+        QCOMPARE(inYear({}, 2025), u":01.01.2025-31.12.2025"_s);
+        QCOMPARE(inYear({c}, 2026), u":01.01.2026-31.12.2026"_s);
+        QCOMPARE(text(Billing::vacancies({a, b}, a.start)),
+                 u"a:01.04.2025-30.04.2025 b:01.09.2025-"_s);
+        QCOMPARE(text(Billing::vacancies({d}, d.start)), QString());
+    }
+
+    void vacancyHasItsOwnHeatingCosts()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        QVERIFY(addTenancy(apartment, u"A"_s, {2020, 1, 1}, QDate(2025, 2, 28)));
+        QVERIFY(addTenancy(apartment, u"B"_s, {2025, 4, 1}, QDate(2025, 9, 30)));
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        Apartment empty{{}, house, u"OG"_s, {}};
+        QVERIFY(ApartmentRepository(*m_db).save(empty));
+        const auto apartments = *ApartmentRepository(*m_db).ofHouse(house, {2025, 12, 31});
+        auto tenancies = *TenancyRepository(*m_db).ofHouse(house);
+        std::sort(tenancies.begin(), tenancies.end(),
+                  [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
+
+        StatementRepository repository(*m_db);
+        Statement statement;
+        statement.houseId = house;
+        statement.year = 2025;
+        statement.costs = {{u"Heizung"_s, CostKey::Heating, 100000}};
+        statement.tenants.insert(tenancies.at(0).id, {40000, {}, 0, 0});
+        statement.tenants.insert(tenancies.at(1).id, {30000, {}, 0, 0});
+        statement.vacancies.insert({apartment, tenancies.at(0).id}, 5000);
+        statement.vacancies.insert({empty.id, {}}, 0);
+        QVERIFY2(repository.save(statement), qPrintable(repository.errorString()));
+        statement = *repository.find(statement.id);
+        QCOMPARE(statement.vacancies.size(), 2);
+
+        // Jeder Leerstand einzeln, eingereiht zwischen den Mietern. 0 € gilt als eingetragen.
+        Billing::Result result = Billing::calculate(statement, apartments, tenancies);
+        QCOMPARE(result.vacancies.size(), 3);
+        QCOMPARE(result.vacancies.at(0).position, 1);
+        QCOMPARE(result.vacancies.at(0).heatingCents, std::optional<qint64>(5000));
+        QCOMPARE(result.vacancies.at(1).position, 2);
+        QVERIFY(!result.vacancies.at(1).heatingCents);
+        QCOMPARE(result.vacancies.at(2).position, 2);
+        QCOMPARE(result.vacancies.at(2).heatingCents, std::optional<qint64>(0));
+        QCOMPARE(result.problems,
+                 QStringList(u"Heizkosten fehlen: Leerstand EG, 01.10.2025 bis 31.12.2025"_s));
+        QVERIFY(result.shares.at(1).balanceCents()); // der Brief geht trotzdem
+        QCOMPARE(result.distributedCents, 70000); // Leerstand trägt der Vermieter
+
+        // Der Betrag bleibt, wenn sich der Auszug davor verschiebt.
+        tenancies[0].end = QDate(2025, 3, 10);
+        result = Billing::calculate(statement, apartments, tenancies);
+        QCOMPARE(result.vacancies.at(0).vacancy.from, QDate(2025, 3, 11));
+        QCOMPARE(result.vacancies.at(0).heatingCents, std::optional<qint64>(5000));
+
+        // Auch der Leerstand zählt mit, wenn zu viel verteilt ist.
+        statement.vacancies.insert({apartment, tenancies.at(1).id}, 25001);
+        result = Billing::calculate(statement, apartments, tenancies);
+        QCOMPARE(result.problems.size(), 1);
+        QVERIFY(result.problems.at(0).contains(u"zusammen höher"_s));
+
+        // Ohne Messdienst ist beim Leerstand nichts einzutragen.
+        statement.costs = {{u"Garten"_s, CostKey::Unit, 10000}};
+        QCOMPARE(Billing::calculate(statement, apartments, tenancies).problems, QStringList());
+
+        QVERIFY(TenancyRepository(*m_db).remove(tenancies.at(0).id));
+        QCOMPARE(rows(u"vacancy_value"_s), 1);
+        QVERIFY(repository.remove(statement.id));
+        QCOMPARE(rows(u"vacancy_value"_s), 0);
     }
 
     void missingValuesAreNamed()
@@ -987,7 +1077,7 @@ private slots:
                                    u"ALTER TABLE cost DROP COLUMN is_water"_s,
                                    u"ALTER TABLE statement ADD COLUMN water_milli INTEGER"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN salutation"_s,
-                                   u"ALTER TABLE tenancy DROP COLUMN title"_s,
+                                   u"DROP TABLE vacancy_value"_s, u"ALTER TABLE tenancy DROP COLUMN title"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN street"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN town"_s,
                                    u"PRAGMA user_version = 3"_s};

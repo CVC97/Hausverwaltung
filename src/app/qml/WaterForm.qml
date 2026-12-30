@@ -120,7 +120,7 @@ FormPage {
                 form.tenants.filter(tenant => tenant.apartmentId === modelData.id)
 
             Layout.fillWidth: true
-            spacing: 20
+            spacing: Theme.fieldSpacing
 
             Component.onCompleted:
                 meters = (form.source.meters ?? [])
@@ -150,7 +150,7 @@ FormPage {
                 // Auch eine leere Wohnung hat Zähler, nur keine Stände.
                 model: apartmentRow.tenants.length > 0
                        ? apartmentRow.tenants
-                       : [{ id: "", text: "In diesem Jahr nicht vermietet",
+                       : [{ id: "", text: "LEERSTAND, ganzes Jahr",
                             startLabel: "", endLabel: "" }]
 
                 TenantBlock {

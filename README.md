@@ -34,4 +34,4 @@ GitHub Actions baut ihn bei jedem Push. Er liegt beim jeweiligen Lauf unter „A
 2. Den Installer aus diesem Lauf unter Windows ausprobieren.
 3. Tag mit derselben Nummer pushen: `git tag v1.0.0 && git push origin v1.0.0`
 
-Der Tag baut und testet noch einmal und legt danach das Release mit dem Installer an. Ab dann findet das Programm die Version über „Nach Updates suchen“.
+Der Tag baut nichts neu: Er veröffentlicht genau den Installer aus dem Lauf zu diesem Commit. Gibt es dazu keinen erfolgreichen Lauf oder passt die Nummer nicht, bricht er ab. GitHub hebt Installer 90 Tage auf. Ab dann findet das Programm die Version über „Nach Updates suchen“.

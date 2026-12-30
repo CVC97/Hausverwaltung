@@ -59,7 +59,7 @@ Item {
         ColumnLayout {
             id: fieldColumn
             Layout.fillWidth: true
-            spacing: 24
+            spacing: Theme.fieldSpacing
         }
     }
 

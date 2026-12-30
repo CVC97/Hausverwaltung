@@ -41,6 +41,12 @@ QString balanceTitle(qint64 cents)
 constexpr CostKey allKeys[] = {CostKey::Area, CostKey::Unit, CostKey::Persons, CostKey::Water,
                                CostKey::Heating};
 
+// Kennung eines Leerstands im Formular, neben denen der Mieter.
+QString vacancyId(const VacancyKey &key)
+{
+    return u"leer:%1:%2"_s.arg(key.first, key.second);
+}
+
 QString euro(qint64 cents)
 {
     return Format::money(cents) + u" €"_s;
@@ -211,6 +217,8 @@ QVariantMap StatementModel::values(const QString &id)
             {u"heatingPrepaid"_s, moneyText(it->heatingPrepaidCents)},
             {u"water"_s, it->waterMilli ? Format::volume(*it->waterMilli) : QString()}});
     }
+    for (auto it = statement->vacancies.begin(); it != statement->vacancies.end(); ++it)
+        tenants.insert(vacancyId(it.key()), QVariantMap{{u"heating"_s, Format::money(it.value())}});
     return {{u"id"_s, statement->id},
             {u"year"_s, QString::number(statement->year)},
             {u"costs"_s, costs},
@@ -249,11 +257,33 @@ QVariantList StatementModel::tenants(const QString &year)
     empty.year = number;
     const Billing::Result result = Billing::calculate(empty, *apartments, *tenancies, *metered);
     QVariantList list;
-    for (const Billing::Share &share : result.shares) {
+    qsizetype nextVacancy = 0;
+    const auto addVacancies = [&](qsizetype position) {
+        for (; nextVacancy < result.vacancies.size()
+               && result.vacancies.at(nextVacancy).position == position; ++nextVacancy) {
+            const Billing::VacantShare &vacant = result.vacancies.at(nextVacancy);
+            list.append(QVariantMap{{u"id"_s, vacancyId(vacant.key())},
+                                    {u"vacant"_s, true},
+                                    {u"apartmentId"_s, vacant.apartmentId},
+                                    {u"afterTenancyId"_s, vacant.vacancy.afterTenancyId},
+                                    {u"tenant"_s, u"LEERSTAND"_s},
+                                    {u"place"_s, u"%1, %2 bis %3"_s.arg(
+                                         vacant.apartmentName, Format::date(vacant.vacancy.from),
+                                         Format::date(*vacant.vacancy.to))},
+                                    {u"persons"_s, QString()},
+                                    {u"operatingPrepaid"_s, QString()},
+                                    {u"heatingPrepaid"_s, QString()},
+                                    {u"water"_s, QString()}});
+        }
+    };
+    for (qsizetype i = 0; i < result.shares.size(); ++i) {
+        addVacancies(i);
+        const Billing::Share &share = result.shares.at(i);
         QString place = share.apartmentName;
         if (share.days < result.days)
             place += u", %1 bis %2"_s.arg(Format::date(share.from), Format::date(share.to));
         list.append(QVariantMap{{u"id"_s, share.tenancy.id},
+                                {u"vacant"_s, false},
                                 {u"tenant"_s, share.tenancy.tenant},
                                 {u"place"_s, place},
                                 {u"persons"_s, spansText(share.spans)},
@@ -263,6 +293,7 @@ QVariantList StatementModel::tenants(const QString &year)
                                                  ? Format::volume(*share.meteredMilli)
                                                  : QString()}});
     }
+    addVacancies(result.shares.size());
     return list;
 }
 
@@ -273,6 +304,22 @@ QVariantList StatementModel::keys() const
         result.append(QVariantMap{{u"value"_s, static_cast<int>(key)},
                                   {u"text"_s, Billing::keyText(key) + unitText(key)}});
     return result;
+}
+
+QVariantMap StatementModel::heatingCheck(const QString &total, const QStringList &amounts) const
+{
+    qint64 sum = 0;
+    for (const QString &amount : amounts)
+        sum += Format::parseMoney(amount).value_or(0);
+    const auto all = Format::parseMoney(total);
+    if (!all)
+        return {{u"sum"_s, u"Heizkosten zugeordnet: %1"_s.arg(euro(sum))},
+                {u"rest"_s, u"Der Gesamtbetrag oben fehlt noch."_s}};
+    const qint64 rest = *all - sum;
+    return {{u"sum"_s, u"Heizkosten zugeordnet: %1 von %2"_s.arg(euro(sum), euro(*all))},
+            {u"rest"_s, rest > 0 ? u"Noch nicht zugeordnet: %1"_s.arg(euro(rest))
+                        : rest < 0 ? u"Zu viel zugeordnet: %1"_s.arg(euro(-rest))
+                                   : u"Es ist alles zugeordnet."_s}};
 }
 
 QString StatementModel::save(const QVariantMap &values)
@@ -321,6 +368,13 @@ QString StatementModel::save(const QVariantMap &values)
             if (!result.heatingCents)
                 return fail(u"Die Heizkosten von „%1“ sind ungültig. Beispiel: 273,50"_s
                                 .arg(name));
+        }
+        if (tenant.value(u"vacant"_s).toBool()) {
+            if (result.heatingCents)
+                statement.vacancies.insert({tenant.value(u"apartmentId"_s).toString(),
+                                            tenant.value(u"afterTenancyId"_s).toString()},
+                                           *result.heatingCents);
+            continue;
         }
         if (!consumption.isEmpty()) {
             result.waterMilli = Format::parseVolume(consumption);

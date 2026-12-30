@@ -237,6 +237,19 @@ const QList<QStringList> &migrations()
             // Titel für den Brief („Dr.“, „Prof.“, „Prof. Dr.“ oder leer).
             QStringLiteral("ALTER TABLE tenancy ADD COLUMN title TEXT NOT NULL DEFAULT ''"),
         },
+        {
+            // Heizkosten, die der Messdienst für einen Leerstand berechnet. after_tenancy_id ist
+            // der Mieter, der in dem Jahr davor ausgezogen ist, NULL = leer seit dem 1. Januar.
+            QStringLiteral("CREATE TABLE vacancy_value ("
+                           " statement_id TEXT NOT NULL REFERENCES statement(id) ON DELETE CASCADE,"
+                           " apartment_id TEXT NOT NULL REFERENCES apartment(id) ON DELETE CASCADE,"
+                           " after_tenancy_id TEXT REFERENCES tenancy(id) ON DELETE CASCADE,"
+                           " heating_cents INTEGER NOT NULL)"),
+            QStringLiteral("CREATE UNIQUE INDEX vacancy_value_key ON vacancy_value"
+                           "(statement_id, apartment_id, ifnull(after_tenancy_id, ''))"),
+            QStringLiteral("CREATE INDEX vacancy_value_apartment ON vacancy_value(apartment_id)"),
+            QStringLiteral("CREATE INDEX vacancy_value_tenancy ON vacancy_value(after_tenancy_id)"),
+        },
     };
     return list;
 }

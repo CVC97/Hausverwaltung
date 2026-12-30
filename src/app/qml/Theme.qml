@@ -22,6 +22,7 @@ QtObject {
     readonly property int fontTitle: 34
 
     readonly property int spacing: 16
+    readonly property int fieldSpacing: 24 // zwischen zwei Feldern untereinander, in jedem Formular
     readonly property int margin: 40
     readonly property int sidebarWidth: 332
     readonly property int contentWidth: 1200
