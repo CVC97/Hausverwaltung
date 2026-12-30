@@ -6,6 +6,7 @@
 #include "Models.h"
 #include "NavigationModel.h"
 #include "StatementModels.h"
+#include "UpdateModel.h"
 #include "WaterModel.h"
 
 #include <QCommandLineParser>
@@ -119,6 +120,9 @@ int main(int argc, char *argv[])
                                ? dataDir.filePath(u"Abrechnungen"_s)
                                : documents.filePath(u"Nebenkostenabrechnungen"_s));
     NavigationModel navigation(database);
+    UpdateModel updates(
+        QCoreApplication::applicationVersion(),
+        QUrl(u"https://api.github.com/repos/CVC97/Hausverwaltung/releases/latest"_s));
     QSettings settings(dataDir.filePath(u"einstellungen.ini"_s), QSettings::IniFormat);
     BackupStore backupStore(database, dataDir.filePath(databaseName),
                             dataDir.filePath(u"Sicherungen"_s));
@@ -154,6 +158,7 @@ int main(int argc, char *argv[])
         {u"letters"_s, QVariant::fromValue(&letters)},
         {u"backups"_s, QVariant::fromValue(&backups)},
         {u"navigation"_s, QVariant::fromValue(&navigation)},
+        {u"updates"_s, QVariant::fromValue(&updates)},
         {u"startupError"_s, startupError},
         {u"settingsFile"_s, QUrl::fromLocalFile(dataDir.filePath(u"einstellungen.ini"_s))},
     });

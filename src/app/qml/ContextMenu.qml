@@ -30,7 +30,8 @@ T.Menu {
 
     background: Rectangle {
         color: Theme.background
-        border.width: 1
+        border.width: Theme.line(1)
+        border.pixelAligned: false
         border.color: Theme.border
     }
 

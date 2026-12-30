@@ -68,7 +68,7 @@ Row {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     visible: !crumb.last
-                    height: link.hovered || link.visualFocus ? 3 : 1
+                    height: Theme.line(link.hovered || link.visualFocus ? 3 : 1)
                     color: link.hovered || link.visualFocus ? Theme.accent : Theme.border
                 }
 

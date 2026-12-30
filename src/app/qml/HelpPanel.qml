@@ -3,36 +3,17 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
 
-// Kurze Erklärung zur geöffneten Seite, hängt unter dem „i“ in der oberen Leiste. Die Seite
-// bleibt daneben sichtbar und wird nicht abgedunkelt.
-T.Popup {
+// Kurze Erklärung zur geöffneten Seite, hängt unter dem „i“ in der oberen Leiste.
+ButtonPanel {
     id: root
 
     property string topic // siehe HelpTexts
     readonly property var help: texts.topics[topic] ?? null
 
-    readonly property int available: (parent?.Window.height ?? 0) - y - 40
-
-    function toggle() {
-        if (visible)
-            close()
-        else
-            open()
-    }
-
     onTopicChanged: close()
 
-    popupType: T.Popup.Item
-    x: (parent?.width ?? 0) - width
-    y: (parent?.height ?? 0) + 18
-    margins: 12
-    padding: 24
     rightPadding: 6 // dazu der Platz für den Scrollbalken, siehe content
-    width: 480
     height: Math.min(available, content.implicitHeight + topPadding + bottomPadding)
-    focus: true // damit Esc hier ankommt
-    // Ein Klick auf das „i“ selbst schließt über toggle().
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
 
     HelpTexts {
         id: texts
@@ -148,11 +129,5 @@ T.Popup {
                 }
             }
         }
-    }
-
-    background: Rectangle {
-        color: Theme.background
-        border.width: 1
-        border.color: Theme.border
     }
 }

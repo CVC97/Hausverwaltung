@@ -39,7 +39,8 @@ T.Button {
         color: control.down ? Theme.accentPressed
                             : control.hovered ? Theme.accent
                                               : control.primary ? Theme.text : Theme.surface
-        border.width: control.visualFocus ? 3 : control.primary || control.accented ? 0 : 1
+        border.width: Theme.line(control.visualFocus ? 3 : control.primary || control.accented ? 0 : 1)
+        border.pixelAligned: false
         border.color: control.visualFocus ? Theme.accent : Theme.border
 
         Behavior on color {

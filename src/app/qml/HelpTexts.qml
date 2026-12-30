@@ -19,7 +19,10 @@ QtObject {
             symbols: [{ symbol: "plus", text: "Haus anlegen" },
                       { symbol: "swords", text: "Konflikte: Werte, die nicht zusammenpassen" },
                       { symbol: "letter", text: "Ihre Anschrift, Ihr Konto und das Aussehen des Briefs" },
-                      { symbol: "disk", text: "Daten sichern und übertragen" }]
+                      { symbol: "disk", text: "Daten sichern und übertragen" },
+                      { symbol: "update", text: "Version des Programms, nach Updates suchen" },
+                      { symbol: "zoomIn",
+                        text: "Alles größer oder kleiner. Geht auch mit Strg und dem Mausrad" }]
         },
 
         // --- Haus ---

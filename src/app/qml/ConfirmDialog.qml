@@ -43,14 +43,15 @@ T.Popup {
 
     background: Rectangle {
         color: Theme.background
-        border.width: 1
+        border.width: Theme.line(1)
+        border.pixelAligned: false
         border.color: Theme.border
 
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: 3
+            height: Theme.line(3)
             color: Theme.accent
         }
     }

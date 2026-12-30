@@ -13,6 +13,7 @@ qt_add_executable(hausverwaltung
     NavigationModel.h NavigationModel.cpp
     PdfPage.h
     PdfTable.h PdfTable.cpp
+    UpdateModel.h UpdateModel.cpp
     WaterModel.h WaterModel.cpp
     WaterTable.h WaterTable.cpp
 )
@@ -28,6 +29,7 @@ set(qml_files
     qml/AppScrollBar.qml
     qml/AppTextField.qml
     qml/BillingRow.qml
+    qml/ButtonPanel.qml
     qml/ButtonRow.qml
     qml/Breadcrumbs.qml
     qml/ChoiceButton.qml
@@ -63,10 +65,12 @@ set(qml_files
     qml/TenancyPage.qml
     qml/StatementForm.qml
     qml/Tip.qml
+    qml/UpdatePanel.qml
     qml/WaterForm.qml
     qml/WaterPage.qml
     qml/WheelScroll.qml
     qml/YearBar.qml
+    qml/Zoom.qml
 )
 foreach(file IN LISTS qml_files)
     get_filename_component(name "${file}" NAME)
@@ -97,7 +101,7 @@ if(WIN32)
 endif()
 
 target_compile_definitions(hausverwaltung PRIVATE APP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(hausverwaltung PRIVATE core qrcodegen Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
+target_link_libraries(hausverwaltung PRIVATE core qrcodegen Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickTemplates2)
 set_target_properties(hausverwaltung PROPERTIES WIN32_EXECUTABLE TRUE)
 if(NOT WIN32)
     # Der Scan wird nur für den Windows-Installer gebraucht und erzeugt sonst Fehlalarme.

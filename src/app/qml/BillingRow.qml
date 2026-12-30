@@ -15,7 +15,7 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: root.strong ? 2 : 1
+        Layout.preferredHeight: Theme.line(root.strong ? 2 : 1)
         color: root.strong ? Theme.text : Theme.surfaceHover
     }
 

@@ -28,4 +28,14 @@ QtObject {
     readonly property int controlHeight: 52
     readonly property int formWidth: 640
     readonly property int fadeDuration: 120
+
+    // Bildschirmpixel je Pixel der Oberfläche, siehe Zoom. Setzt Main.
+    property real pixels: 1
+
+    // Dicke für Linien und Rahmen: immer ganze Bildschirmpixel, mindestens einer. Sonst
+    // verschwinden dünne Linien, wenn alles kleiner angezeigt wird. Rahmen brauchen dazu
+    // border.pixelAligned: false. Der Zuschlag fängt Rundungsfehler ab.
+    function line(width: int): real {
+        return width === 0 ? 0 : (Math.max(1, Math.round(width * pixels)) + 0.01) / pixels
+    }
 }

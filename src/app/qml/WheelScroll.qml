@@ -35,7 +35,10 @@ WheelHandler {
         const lowest = Math.max(top, top + flickable.contentHeight - flickable.height)
         const swiped = event.pixelDelta.y !== 0
         const from = glide.running && !swiped ? glide.to : flickable.contentY
-        const way = swiped ? event.pixelDelta.y : event.angleDelta.y / 120 * step
+        // Die Finger bewegen sich in Pixeln des Bildschirms, die Seite in ihren eigenen, siehe Zoom.
+        const fingers = flickable.mapFromItem(null, 0, event.pixelDelta.y).y
+                        - flickable.mapFromItem(null, 0, 0).y
+        const way = swiped ? fingers : event.angleDelta.y / 120 * step
         const to = Math.max(top, Math.min(lowest, from - way))
         if (way === 0) // Beginn und Ende des Wischens
             return

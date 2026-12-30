@@ -18,6 +18,7 @@ Window {
     required property var letters
     required property var backups
     required property var navigation
+    required property var updates
     required property string startupError
     required property url settingsFile
 
@@ -448,11 +449,13 @@ Window {
         ], source, point)
     }
 
+    // Zu Beginn füllt das Fenster den Bildschirm. Diese Größe gilt, sobald jemand es verkleinert.
+    // Nur feste Zahlen: Hinge hier etwas vom Zoom ab, würde er das Fenster verändern.
     width: 1200
-    height: Math.min(800, Screen.desktopAvailableHeight - 60)
-    minimumWidth: 1000
-    minimumHeight: 560
-    visible: true
+    height: 640
+    minimumWidth: 700
+    minimumHeight: 400
+    visibility: Window.Maximized
     title: "Hausverwaltung"
     color: Theme.background
 
@@ -462,12 +465,19 @@ Window {
         id: settings
         location: window.settingsFile
         property bool dark: true
+        property int zoom: 0 // siehe Zoom.chosen
     }
 
     Binding {
         target: Theme
         property: "dark"
         value: settings.dark
+    }
+
+    Binding {
+        target: Theme
+        property: "pixels"
+        value: zoom.factor * Screen.devicePixelRatio
     }
 
     Shortcut {
@@ -482,9 +492,35 @@ Window {
         onActivated: window.goForward()
     }
 
+    Shortcut {
+        sequences: [StandardKey.ZoomIn, "Ctrl+="]
+        onActivated: zoom.grow()
+    }
+
+    Shortcut {
+        sequences: [StandardKey.ZoomOut]
+        onActivated: zoom.shrink()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+0"
+        onActivated: zoom.reset()
+    }
+
+    Zoom {
+        id: zoom
+
+        window: window
+        screenSize: Qt.size(Screen.width, Screen.height)
+        minimumSize: Qt.size(1000, 560)
+        chosen: settings.zoom
+        onRequested: percent => settings.zoom = percent
+    }
+
     GridLayout {
         id: layout
 
+        parent: zoom
         anchors.fill: parent
         columns: 2
         rowSpacing: 0
@@ -512,6 +548,12 @@ Window {
             onLandlordRequested: window.leave(window.editLandlord)
             onThemeToggled: settings.dark = !settings.dark
             helpTopic: window.helpTopic
+            updates: window.updates
+            zoomPercent: zoom.percent
+            canZoomIn: zoom.canGrow
+            canZoomOut: zoom.canShrink
+            onZoomInRequested: zoom.grow()
+            onZoomOutRequested: zoom.shrink()
         }
 
         Sidebar {

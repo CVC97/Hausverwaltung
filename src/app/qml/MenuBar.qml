@@ -13,11 +13,16 @@ Rectangle {
     property int conflictCount: 0 // offene Konflikte
     property bool landlordEnabled: true
     property bool dataAttention: false // Hinweis zur Datensicherung
+    property int zoomPercent: 100
+    property bool canZoomIn: true
+    property bool canZoomOut: true
     property alias helpTopic: help.topic // Erklärung zur geöffneten Seite, siehe HelpTexts
 
     // Abstand der Knöpfe zu den senkrechten Linien. Das Symbol steht damit so weit rechts wie
     // der Inhalt darunter.
     readonly property int separatorGap: Theme.margin - 12
+
+    required property var updates // siehe UpdateModel
 
     signal backRequested()
     signal forwardRequested()
@@ -25,6 +30,16 @@ Rectangle {
     signal dataRequested()
     signal landlordRequested()
     signal themeToggled()
+    signal zoomInRequested()
+    signal zoomOutRequested()
+
+    component Separator: Rectangle {
+        Layout.leftMargin: root.separatorGap - 8
+        Layout.rightMargin: root.separatorGap - 8
+        Layout.preferredWidth: Theme.line(1)
+        Layout.preferredHeight: 32
+        color: Theme.border
+    }
 
     implicitHeight: 68
     color: Theme.surface
@@ -61,7 +76,7 @@ Rectangle {
             Rectangle {
                 x: Theme.sidebarWidth - width
                 anchors.verticalCenter: parent.verticalCenter
-                width: 1
+                width: Theme.line(1)
                 height: 32
                 color: Theme.border
             }
@@ -84,13 +99,7 @@ Rectangle {
         }
 
         // Trennt das Blättern von den Funktionen des Programms.
-        Rectangle {
-            Layout.leftMargin: root.separatorGap - parent.spacing
-            Layout.rightMargin: root.separatorGap - parent.spacing
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: 32
-            color: Theme.border
-        }
+        Separator {}
 
         IconButton {
             id: conflictsButton
@@ -153,6 +162,43 @@ Rectangle {
         }
 
         IconButton {
+            id: updateButton
+            objectName: "versionButton"
+            symbol: "update"
+            text: "Version und Updates"
+            primary: updatePanel.visible
+            opened: updatePanel.visible
+            onClicked: updatePanel.toggle()
+
+            UpdatePanel {
+                id: updatePanel
+                objectName: "updatePanel"
+                parent: updateButton
+                updates: root.updates
+            }
+        }
+
+        Separator {}
+
+        IconButton {
+            objectName: "zoomOutButton"
+            symbol: "zoomOut"
+            text: "Alles kleiner (jetzt " + root.zoomPercent + " %)"
+            enabled: root.canZoomOut
+            onClicked: root.zoomOutRequested()
+        }
+
+        IconButton {
+            objectName: "zoomInButton"
+            symbol: "zoomIn"
+            text: "Alles größer (jetzt " + root.zoomPercent + " %)"
+            enabled: root.canZoomIn
+            onClicked: root.zoomInRequested()
+        }
+
+        Separator {}
+
+        IconButton {
             id: helpButton
             objectName: "helpButton"
             symbol: "info"
@@ -182,7 +228,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: 3
+        height: Theme.line(3)
         color: Theme.accent
     }
 }

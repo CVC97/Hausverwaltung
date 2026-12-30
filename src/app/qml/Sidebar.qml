@@ -37,7 +37,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.leftMargin: 24
         anchors.rightMargin: 24
-        height: 1
+        height: Theme.line(1)
         color: Theme.border
     }
 

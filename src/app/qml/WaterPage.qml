@@ -28,7 +28,7 @@ Item {
 
     component Line: Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: 1
+        Layout.preferredHeight: Theme.line(1)
         color: Theme.surfaceHover
     }
 

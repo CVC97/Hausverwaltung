@@ -51,6 +51,20 @@ target_compile_definitions(tst_scroll PRIVATE QML_DIR="${PROJECT_SOURCE_DIR}/src
 target_link_libraries(tst_scroll PRIVATE Qt6::Quick Qt6::Test)
 add_test(NAME scroll COMMAND tst_scroll)
 
+qt_add_executable(tst_zoom tst_zoom.cpp)
+target_compile_definitions(tst_zoom PRIVATE QML_DIR="${PROJECT_SOURCE_DIR}/src/app/qml")
+target_link_libraries(tst_zoom PRIVATE Qt6::Quick Qt6::Test)
+add_test(NAME zoom COMMAND tst_zoom)
+
+qt_add_executable(tst_update
+    tst_update.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/UpdateModel.h"
+    "${PROJECT_SOURCE_DIR}/src/app/UpdateModel.cpp"
+)
+target_include_directories(tst_update PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_link_libraries(tst_update PRIVATE Qt6::Network Qt6::Test)
+add_test(NAME update COMMAND tst_update)
+
 # Startet das echte Programm mit leerem Datenordner und prüft, ob die Oberfläche lädt.
 add_test(NAME app_starts
     COMMAND hausverwaltung
@@ -59,7 +73,7 @@ add_test(NAME app_starts
 )
 set_tests_properties(app_starts PROPERTIES TIMEOUT 60)
 if(UNIX AND NOT APPLE)
-    set_tests_properties(letter input scroll PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_tests_properties(letter input scroll zoom PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(app_starts PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 endif()

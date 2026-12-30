@@ -26,7 +26,7 @@ RowLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: 2
+        Layout.preferredHeight: Theme.line(2)
         color: Theme.accent
     }
 

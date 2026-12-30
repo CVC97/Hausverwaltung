@@ -36,7 +36,8 @@ T.Button {
                                                : control.hovered ? Theme.accent
                                                                  : control.primary ? Theme.text
                                                                                    : "transparent"
-        border.width: control.visualFocus ? 3 : 0
+        border.width: Theme.line(control.visualFocus ? 3 : 0)
+        border.pixelAligned: false
         border.color: Theme.accent
 
         Behavior on color {

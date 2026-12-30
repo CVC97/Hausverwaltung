@@ -113,7 +113,8 @@ Column {
 
         background: Rectangle {
             color: input.hovered && !input.activeFocus ? Theme.surfaceHover : Theme.surface
-            border.width: input.activeFocus ? 2 : 1
+            border.width: Theme.line(input.activeFocus ? 2 : 1)
+            border.pixelAligned: false
             border.color: input.activeFocus ? Theme.accent : input.hovered ? Theme.text : Theme.border
         }
     }

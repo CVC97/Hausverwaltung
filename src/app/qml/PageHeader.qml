@@ -30,7 +30,7 @@ Rectangle {
 
         Rectangle {
             anchors.right: parent.right
-            width: 1
+            width: Theme.line(1)
             height: parent.height
             color: Theme.background
         }

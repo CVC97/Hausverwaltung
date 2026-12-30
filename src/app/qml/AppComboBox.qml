@@ -32,7 +32,8 @@ T.ComboBox {
 
     background: Rectangle {
         color: control.hovered && !control.activeFocus ? Theme.surfaceHover : Theme.surface
-        border.width: control.activeFocus ? 2 : 1
+        border.width: Theme.line(control.activeFocus ? 2 : 1)
+        border.pixelAligned: false
         border.color: control.activeFocus ? Theme.accent
                                           : control.hovered ? Theme.text : Theme.border
     }
@@ -81,7 +82,8 @@ T.ComboBox {
 
         background: Rectangle {
             color: Theme.background
-            border.width: 1
+            border.width: Theme.line(1)
+            border.pixelAligned: false
             border.color: Theme.border
         }
     }
