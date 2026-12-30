@@ -27,3 +27,11 @@ Mit `--data-dir <Ordner>` startet das Programm mit eigenen Testdaten, ohne die e
 ## Windows-Installer
 
 GitHub Actions baut ihn bei jedem Push. Er liegt beim jeweiligen Lauf unter „Artifacts“, zusammen mit Bildern der Oberfläche unter Windows.
+
+## Neue Version veröffentlichen
+
+1. Versionsnummer in `CMakeLists.txt` erhöhen, committen und pushen.
+2. Den Installer aus diesem Lauf unter Windows ausprobieren.
+3. Tag mit derselben Nummer pushen: `git tag v1.0.0 && git push origin v1.0.0`
+
+Der Tag baut und testet noch einmal und legt danach das Release mit dem Installer an. Ab dann findet das Programm die Version über „Nach Updates suchen“.
