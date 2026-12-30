@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Überschrift und Liste, der scrollbare Teil unter dem Kopf einer Ebene.
-ScrollPage {
+// Überschrift und Liste, der Teil unter dem Kopf einer Ebene. Die Überschrift bleibt stehen.
+HeadPage {
     id: root
 
     required property var model
@@ -22,20 +22,21 @@ ScrollPage {
     signal renumberRequested()
     signal menuRequested(string itemId, Item source, point position)
 
-    ColumnLayout {
-        id: sectionColumn
-        Layout.fillWidth: true
-        Layout.bottomMargin: 12
-        visible: root.sectionsVisible && children.length > 0
-        spacing: 20
-    }
-
-    SectionHeader {
-        Layout.fillWidth: true
-        title: root.listTitle
-        actionText: root.newText
-        onActionRequested: root.newRequested()
-    }
+    head: [
+        ColumnLayout {
+            id: sectionColumn
+            Layout.fillWidth: true
+            Layout.bottomMargin: 12
+            visible: root.sectionsVisible && children.length > 0
+            spacing: 20
+        },
+        SectionHeader {
+            Layout.fillWidth: true
+            title: root.listTitle
+            actionText: root.newText
+            onActionRequested: root.newRequested()
+        }
+    ]
 
     ErrorNote {
         Layout.fillWidth: true
@@ -55,7 +56,7 @@ ScrollPage {
         id: list
         Layout.fillWidth: true
         model: root.model
-        scroller: root
+        scroller: root.scroller
         onReordered: {
             root.model.saveOrder()
             root.reordered()

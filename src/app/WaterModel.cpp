@@ -129,6 +129,7 @@ QVariantMap WaterModel::sheet(const QString &id)
         }
         shares.append(QVariantMap{
             {u"apartment"_s, share.apartmentName},
+            {u"apartmentNumber"_s, QString::number(share.apartmentNumber)},
             {u"tenant"_s, tenantText(share.tenancy, sheet->year)},
             {u"startLabel"_s, startLabel(share.tenancy, sheet->year)},
             {u"endLabel"_s, endLabel(share.tenancy, sheet->year)},
@@ -200,7 +201,9 @@ QVariantList WaterModel::apartments()
         return {};
     QVariantList result;
     for (const Apartment &apartment : *apartments)
-        result.append(QVariantMap{{u"id"_s, apartment.id}, {u"name"_s, apartment.name}});
+        result.append(QVariantMap{{u"id"_s, apartment.id},
+                                  {u"name"_s, apartment.name},
+                                  {u"number"_s, QString::number(apartment.number)}});
     return result;
 }
 
@@ -221,6 +224,20 @@ QVariantList WaterModel::tenants(const QString &year)
                                       {u"startLabel"_s, startLabel(tenancy, *number)},
                                       {u"endLabel"_s, endLabel(tenancy, *number)}});
     }
+    return result;
+}
+
+QVariantMap WaterModel::vacantTexts(const QString &year)
+{
+    const auto number = parseYear(year);
+    const auto apartments = m_apartments.ofHouse(m_houseId, QDate::currentDate());
+    const auto tenancies = m_tenancies.ofHouse(m_houseId);
+    if (!number || !apartments || !tenancies)
+        return {};
+    QVariantMap result;
+    for (const Apartment &apartment : *apartments)
+        result.insert(apartment.id,
+                      Billing::vacantText(apartment, *tenancies, QDate(*number, 1, 1)));
     return result;
 }
 

@@ -15,6 +15,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLocale>
+#include <QOperatingSystemVersion>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QSettings>
@@ -120,9 +121,17 @@ int main(int argc, char *argv[])
                                ? dataDir.filePath(u"Abrechnungen"_s)
                                : documents.filePath(u"Nebenkostenabrechnungen"_s));
     NavigationModel navigation(database);
+    // Nur für Windows gibt es ein Installationsprogramm.
+    const QDir temporary(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
     UpdateModel updates(
         QCoreApplication::applicationVersion(),
-        QUrl(u"https://api.github.com/repos/CVC97/Hausverwaltung/releases/latest"_s));
+        {QUrl(u"https://api.github.com/repos/CVC97/Hausverwaltung/releases/latest"_s),
+         u"https://github.com/CVC97/Hausverwaltung/releases/download/"_s},
+        QOperatingSystemVersion::currentType() == QOperatingSystemVersion::Windows
+            ? temporary.filePath(u"Hausverwaltung-Update"_s)
+            : QString());
+    if (QFile changelog(u":/CHANGELOG.md"_s); changelog.open(QIODevice::ReadOnly))
+        updates.setChangelog(QString::fromUtf8(changelog.readAll()));
     QSettings settings(dataDir.filePath(u"einstellungen.ini"_s), QSettings::IniFormat);
     BackupStore backupStore(database, dataDir.filePath(databaseName),
                             dataDir.filePath(u"Sicherungen"_s));

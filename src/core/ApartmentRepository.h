@@ -22,6 +22,13 @@ struct Apartment
     int tenancyCount = 0;
     QString currentTenant = {}; // leer, wenn am Stichtag nicht vermietet
     QDate currentSince = {};
+    // Ab hier stand die Wohnung bis zu ihrem ersten Mieter bestätigt leer. Ungültig, solange das
+    // niemand bestätigt hat; geändert wird es mit der Abrechnung, siehe StatementRepository.
+    QDate vacantSince = {};
+
+    // „3 · EG links“ für Meldungen. Der Name allein kann im Haus mehrmals vorkommen.
+    QString label() const { return label(number, name); }
+    static QString label(int number, const QString &name);
 };
 
 class ApartmentRepository

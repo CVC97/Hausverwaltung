@@ -65,6 +65,30 @@ jobs:
           path: build/release/installer/*.exe
           if-no-files-found: error
 
+      # Wie ein Update aus dem Programm heraus: Der Installer startet, während das Programm noch
+      # läuft, wartet auf sein Ende, installiert und öffnet es wieder.
+      - name: Update ausprobieren
+        run: |
+          $setup = (Get-ChildItem build\release\installer\*.exe | Select-Object -First 1).FullName
+          $exe = "$env:LOCALAPPDATA\Programs\Hausverwaltung\bin\hausverwaltung.exe"
+          $install = Start-Process $setup "/SILENT /NORESTART" -PassThru
+          if (-not $install.WaitForExit(180000)) { throw "Installer reagiert nicht" }
+          if (-not (Test-Path $exe)) { throw "Programm nicht installiert" }
+          $old = Start-Process $exe -PassThru
+          Start-Sleep 8
+          if ($old.HasExited) { throw "Programm läuft nicht" }
+          $update = Start-Process $setup "/SILENT /NORESTART /update=1" -PassThru
+          Start-Sleep 4
+          if ($update.HasExited) { throw "Installer hat nicht auf das Programm gewartet" }
+          $old.CloseMainWindow() | Out-Null
+          if (-not $old.WaitForExit(20000)) { throw "Programm beendet sich nicht" }
+          if (-not $update.WaitForExit(180000)) { throw "Update reagiert nicht" }
+          if ($update.ExitCode -ne 0) { throw "Update fehlgeschlagen ($($update.ExitCode))" }
+          Start-Sleep 5
+          $new = Get-Process hausverwaltung -ErrorAction SilentlyContinue
+          if (-not $new) { throw "Programm wurde nach dem Update nicht wieder geöffnet" }
+          $new | Stop-Process
+
       - uses: actions/upload-artifact@v7
         with:
           name: Bilder

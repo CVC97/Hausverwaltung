@@ -38,6 +38,7 @@ FormPage {
     // costs und entries melden Änderungen nicht von selbst. revision zählt mit, damit sich der
     // Vergleich der Heizkosten beim Tippen erneuert.
     property int revision: 0
+    property real numberWidth: 0 // Breite der längsten Wohnungsnummer
     readonly property var heatingCheck: {
         revision
         const totals = costs.filter(cost => cost.key === heatingKey)
@@ -45,6 +46,8 @@ FormPage {
             : model.heatingCheck(totals[0].amount,
                                  tenants.map(tenant => entries[tenant.id]?.heating ?? ""))
     }
+
+    readonly property bool showsHeatingCheck: heatingCheck !== null && tenants.length > 0
 
     function updateKeys() {
         usedKeys = costs.map(cost => cost.key).concat(waterPosition >= 0 ? [waterCostKey] : [])
@@ -66,9 +69,9 @@ FormPage {
         return all
     }
 
-    function setEntry(tenancyId: string, field: string, text: string) {
+    function setEntry(tenancyId: string, field: string, value: var) {
         const entry = entries[tenancyId] ?? {}
-        entry[field] = text
+        entry[field] = value
         entries[tenancyId] = entry
         ++revision
         edited()
@@ -96,6 +99,28 @@ FormPage {
 
     component EmptyColumn: Item {
         Layout.fillWidth: true
+    }
+
+    // Zeigt beim Eintragen, ob bei den Heizkosten ein Betrag fehlt oder vertippt ist.
+    component HeatingCheck: RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.spacing
+
+        Text {
+            Layout.fillWidth: true
+            text: form.heatingCheck?.sum ?? ""
+            color: Theme.text
+            font.pixelSize: Theme.fontNormal
+            font.weight: Font.DemiBold
+            wrapMode: Text.WordWrap
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignTop
+            text: form.heatingCheck?.rest ?? ""
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontNormal
+        }
     }
 
     component CostRow: RowLayout {
@@ -337,6 +362,10 @@ FormPage {
                 + "Monatsbeträge, sind sie schon ausgefüllt. Gab es keine, tragen Sie bitte 0 ein. "
                 + "Die Personenzahl steht beim Mieter und lässt sich dort über "
                 + "„Bearbeiten“ ändern."
+        pinnedItems: HeatingCheck {
+            objectName: "heatingCheck"
+            visible: form.showsHeatingCheck && form.pinsSections
+        }
     }
 
     Text {
@@ -358,10 +387,16 @@ FormPage {
             required property int index
             required property var modelData
             readonly property var entry: form.entries[modelData.id] ?? ({})
+            // Vor dem ersten Mieter ist erst zu klären, ob nur ein früherer fehlt.
+            readonly property bool unclear: modelData.beforeFirst ?? false
+            readonly property bool confirmed: {
+                form.revision
+                return form.entries[modelData.id]?.confirmed ?? modelData.confirmed ?? true
+            }
 
             Layout.fillWidth: true
             Layout.topMargin: 12 // Mieter deutlich voneinander trennen
-            visible: !modelData.vacant || form.usesHeating
+            visible: !modelData.vacant || form.usesHeating || unclear
             spacing: Theme.fieldSpacing
 
             Rectangle {
@@ -371,29 +406,70 @@ FormPage {
                 color: Theme.border
             }
 
-            ColumnLayout {
+            // Wie in den Einnahmen: links die Nummer der Wohnung, auf halber Höhe der beiden Zeilen.
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 20
 
                 Text {
-                    Layout.fillWidth: true
-                    text: tenantRow.modelData.tenant
-                    textFormat: Text.PlainText
-                    color: Theme.text
-                    wrapMode: Text.Wrap
+                    objectName: "apartmentNumber" + tenantRow.index
+                    Layout.preferredWidth: form.numberWidth
+                    text: tenantRow.modelData.number
+                    color: Theme.textMuted
                     font.pixelSize: Theme.fontNormal
-                    font.weight: Font.DemiBold
+                    onImplicitWidthChanged:
+                        form.numberWidth = Math.max(form.numberWidth, implicitWidth)
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: tenantRow.modelData.vacant ? form.model.vacantText(tenantRow.confirmed)
+                                                         : tenantRow.modelData.tenant
+                        textFormat: Text.PlainText
+                        color: Theme.text
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontNormal
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: tenantRow.modelData.place
+                              + (form.usesPersons && !tenantRow.modelData.vacant
+                                 ? "  ·  " + tenantRow.modelData.persons : "")
+                        textFormat: Text.PlainText
+                        color: Theme.textMuted
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontNormal
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: tenantRow.unclear
+                spacing: 12
+
+                ChoiceRow {
+                    objectName: "vacant" + tenantRow.index
+                    label: "Hat in dieser Zeit jemand hier gewohnt?"
+                    options: [{ value: false, text: "Ja oder nicht geklärt" },
+                              { value: true, text: "Nein, Wohnung war leer" }]
+                    value: tenantRow.confirmed
+                    onChosen: value => form.setEntry(tenantRow.modelData.id, "confirmed", value)
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    text: tenantRow.modelData.place
-                          + (form.usesPersons && !tenantRow.modelData.vacant
-                             ? "  ·  " + tenantRow.modelData.persons : "")
-                    textFormat: Text.PlainText
+                    text: "Falls ja, legen Sie diesen Mieter bitte bei der Wohnung an, mit "
+                          + "Zeitraum und Personenzahl. Sonst zahlen die anderen Mieter zu viel."
                     color: Theme.textMuted
-                    wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.WordWrap
                 }
             }
 
@@ -470,36 +546,19 @@ FormPage {
         }
     }
 
-    // Zeigt beim Eintragen, ob ein Betrag fehlt oder vertippt ist.
+    // In niedrigen Fenstern bleibt oben nichts stehen, dann steht der Vergleich am Ende.
     ColumnLayout {
-        objectName: "heatingCheck"
         Layout.fillWidth: true
         Layout.topMargin: 12
-        visible: form.heatingCheck !== null && form.tenants.length > 0
-        spacing: 4
+        visible: form.showsHeatingCheck && !form.pinsSections
+        spacing: 16
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.bottomMargin: 16
             Layout.preferredHeight: Theme.line(2)
             color: Theme.text
         }
 
-        Text {
-            Layout.fillWidth: true
-            text: form.heatingCheck?.sum ?? ""
-            color: Theme.text
-            font.pixelSize: Theme.fontNormal
-            font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-        }
-
-        Text {
-            Layout.fillWidth: true
-            text: form.heatingCheck?.rest ?? ""
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontNormal
-            wrapMode: Text.WordWrap
-        }
+        HeatingCheck {}
     }
 }

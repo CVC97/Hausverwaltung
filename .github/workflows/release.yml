@@ -29,6 +29,17 @@ jobs:
             exit 1
           fi
 
+      # Dieselben Punkte zeigt das Programm an, siehe UpdateModel::changesIn.
+      - name: Änderungen holen
+        run: |
+          awk -v version="## ${GITHUB_REF_NAME#v}" \
+            '/^## / { inside = ($0 == version); next } inside' CHANGELOG.md > notizen.md
+          if ! grep -q '^- ' notizen.md; then
+            echo "::error::In CHANGELOG.md steht nichts zu $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "Zum Installieren die Datei mit der Endung .exe herunterladen und öffnen. Vorhandene Daten bleiben erhalten." >> notizen.md
+
       - name: Geprüften Installer holen
         run: |
           run=$(gh run list --workflow windows.yml --commit "$(git rev-parse HEAD)" \
@@ -43,4 +54,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" installer/*.exe --verify-tag --latest \
             --title "Hausverwaltung ${GITHUB_REF_NAME#v}" \
-            --notes "Zum Installieren die Datei mit der Endung .exe herunterladen und öffnen. Vorhandene Daten bleiben erhalten."
+            --notes-file notizen.md

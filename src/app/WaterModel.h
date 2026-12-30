@@ -35,6 +35,8 @@ public:
     // Wer in dem Jahr hier gewohnt hat, als Liste von { id, apartmentId, text, startLabel,
     // endLabel }, nach Einzug.
     Q_INVOKABLE QVariantList tenants(const QString &year);
+    // Was bei einer Wohnung ohne Mieter steht, als { <Wohnung>: Text }, siehe Billing::vacantText.
+    Q_INVOKABLE QVariantMap vacantTexts(const QString &year);
     // Letzter Stand des Vorjahres als { <ID des Zählers>: Stand }. id ist die Liste, die
     // gerade bearbeitet wird.
     Q_INVOKABLE QVariantMap previous(const QString &id, const QString &year);

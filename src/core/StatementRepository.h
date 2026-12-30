@@ -2,6 +2,8 @@
 
 #include "Statement.h"
 
+#include <QDate>
+
 class Database;
 
 class StatementRepository
@@ -17,7 +19,8 @@ public:
 
     // Ohne ID wird neu angelegt (und die ID vergeben), sonst geändert.
     // Pro Haus und Jahr gibt es höchstens eine Abrechnung.
-    bool save(Statement &statement);
+    // vacantSince ändert für die genannten Wohnungen Apartment::vacantSince, im selben Schritt.
+    bool save(Statement &statement, const QHash<QString, QDate> &vacantSince = {});
 
     bool remove(const QString &id);
 
@@ -26,6 +29,7 @@ public:
 private:
     bool check(const Statement &statement);
     bool write(const Statement &statement, const QString &id, bool isNew);
+    bool writeVacantSince(const QHash<QString, QDate> &vacantSince);
 
     Database &m_database;
     QString m_error;

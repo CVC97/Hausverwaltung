@@ -35,3 +35,43 @@ Name: "{autodesktop}\Hausverwaltung"; Filename: "{app}\bin\hausverwaltung.exe"
 
 [Run]
 Filename: "{app}\bin\hausverwaltung.exe"; Description: "{cm:LaunchProgram,Hausverwaltung}"; Flags: nowait postinstall skipifsilent
+; Nach einem Update aus dem Programm heraus geht es ohne Rueckfrage wieder auf.
+Filename: "{app}\bin\hausverwaltung.exe"; Flags: nowait; Check: StartedByProgram
+
+[Code]
+// Das Programm startet den Installer mit /update=1 und beendet sich dann, siehe UpdateModel.cpp.
+function StartedByProgram: Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
+
+// Windows laesst eine Programmdatei nicht zum Schreiben oeffnen, solange das Programm laeuft.
+function ProgramRunning: Boolean;
+var
+  Name: String;
+  Stream: TFileStream;
+begin
+  Result := False;
+  Name := ExpandConstant('{app}\bin\hausverwaltung.exe');
+  if FileExists(Name) then
+    try
+      Stream := TFileStream.Create(Name, fmOpenReadWrite or fmShareExclusive);
+      Stream.Free;
+    except
+      Result := True;
+    end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Attempt: Integer;
+begin
+  Result := '';
+  if StartedByProgram then
+    for Attempt := 1 to 120 do // hoechstens 30 Sekunden, danach fragt Setup wie sonst auch
+    begin
+      if not ProgramRunning then
+        Break;
+      Sleep(250);
+    end;
+end;

@@ -137,7 +137,7 @@ std::optional<Statement> StatementRepository::find(const QString &id)
     return statement;
 }
 
-bool StatementRepository::save(Statement &statement)
+bool StatementRepository::save(Statement &statement, const QHash<QString, QDate> &vacantSince)
 {
     if (!check(statement))
         return false;
@@ -150,7 +150,7 @@ bool StatementRepository::save(Statement &statement)
         m_error = db.lastError().text();
         return false;
     }
-    if (!write(statement, id, isNew)) {
+    if (!write(statement, id, isNew) || !writeVacantSince(vacantSince)) {
         db.rollback();
         return false;
     }
@@ -264,6 +264,21 @@ bool StatementRepository::write(const Statement &statement, const QString &id, b
         query.addBindValue(it.value());
         if (!run())
             return false;
+    }
+    return true;
+}
+
+bool StatementRepository::writeVacantSince(const QHash<QString, QDate> &vacantSince)
+{
+    QSqlQuery query(m_database.connection());
+    query.prepare(QStringLiteral("UPDATE apartment SET vacant_since = ? WHERE id = ?"));
+    for (auto it = vacantSince.begin(); it != vacantSince.end(); ++it) {
+        query.addBindValue(it->isValid() ? QVariant(it->toString(Qt::ISODate)) : QVariant());
+        query.addBindValue(it.key());
+        if (!query.exec()) {
+            m_error = query.lastError().text();
+            return false;
+        }
     }
     return true;
 }

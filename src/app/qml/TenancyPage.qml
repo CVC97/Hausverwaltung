@@ -40,30 +40,44 @@ Item {
             onRemoveRequested: root.removeRequested()
         }
 
-        ScrollPage {
+        HeadPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 48
 
-            SectionHeader {
-                Layout.fillWidth: true
-                title: "Abrechnung"
-                symbol: "edit"
-                actionText: root.year.length > 0
-                            ? "Kosten und Angaben für " + root.year + " bearbeiten" : ""
-                onActionRequested: root.statementEditRequested()
-                pdfText: root.billing.complete === true ? "PDF für den Mieter erstellen" : ""
-                onPdfRequested: root.pdfRequested()
-            }
-
-            YearBar {
-                Layout.fillWidth: true
-                years: root.years
-                currentId: root.statementId
-                onOpened: id => root.yearOpened(id)
-                onMenuRequested: (id, source, position) =>
-                    root.yearMenuRequested(id, source, position)
-            }
+            head: [
+                SectionHeader {
+                    Layout.fillWidth: true
+                    title: "Abrechnung"
+                    symbol: "edit"
+                    actionText: root.year.length > 0
+                                ? "Kosten und Angaben für " + root.year + " bearbeiten" : ""
+                    onActionRequested: root.statementEditRequested()
+                    pdfText: root.billing.complete === true ? "PDF für den Mieter erstellen" : ""
+                    onPdfRequested: root.pdfRequested()
+                },
+                YearBar {
+                    Layout.fillWidth: true
+                    years: root.years
+                    currentId: root.statementId
+                    onOpened: id => root.yearOpened(id)
+                    onMenuRequested: (id, source, position) =>
+                        root.yearMenuRequested(id, source, position)
+                },
+                ErrorNote {
+                    Layout.fillWidth: true
+                    message: root.errorMessage
+                },
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.savedPath.length > 0
+                    text: "Gespeichert unter: " + root.savedPath
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.Wrap
+                }
+            ]
 
             Text {
                 Layout.fillWidth: true
@@ -83,21 +97,6 @@ Item {
                            + "jeweiligen Posten. Personenzahlen tragen Sie beim Mieter ein, "
                            + "alles andere über den Stift neben „Abrechnung“. "
                            + "Danach erscheint dort auch der Drucker, mit dem Sie das PDF erstellen." : ""
-            }
-
-            ErrorNote {
-                Layout.fillWidth: true
-                message: root.errorMessage
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: root.savedPath.length > 0
-                text: "Gespeichert unter: " + root.savedPath
-                textFormat: Text.PlainText
-                color: Theme.text
-                font.pixelSize: Theme.fontNormal
-                wrapMode: Text.Wrap
             }
 
             Text {

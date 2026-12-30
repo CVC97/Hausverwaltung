@@ -22,6 +22,9 @@ QtObject {
     readonly property int fontTitle: 34
 
     readonly property int spacing: 16
+    // So viel muss zum Scrollen übrig bleiben, etwa drei Zeilen einer Liste. Sonst bleibt oben
+    // nichts stehen.
+    readonly property int minimumScroll: 260
     readonly property int fieldSpacing: 24 // zwischen zwei Feldern untereinander, in jedem Formular
     readonly property int margin: 40
     readonly property int sidebarWidth: 332

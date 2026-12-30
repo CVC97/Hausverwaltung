@@ -44,6 +44,7 @@ Water::Result Water::evaluate(const WaterSheet &sheet, const WaterSheet *previou
             Share share;
             share.tenancy = tenancy;
             share.apartmentName = apartment.name;
+            share.apartmentNumber = apartment.number;
             share.from = std::max(tenancy.start, QDate(sheet.year, 1, 1));
             share.to = std::min(tenancy.end.value_or(QDate(sheet.year, 12, 31)),
                                 QDate(sheet.year, 12, 31));

@@ -34,6 +34,43 @@ Item {
             saved(id)
     }
 
+    // Von den Abschnitten bleibt immer die Überschrift dessen stehen, in dem man gerade ist.
+    readonly property bool pinsSections:
+        height - footer.height >= Theme.minimumScroll + 100 // 100: die Überschrift selbst
+    property var sections: []
+
+    function addSection(section: Item) {
+        sections = sections.concat([section])
+        updateSections()
+    }
+
+    function removeSection(section: Item) {
+        sections = sections.filter(entry => entry !== section)
+    }
+
+    function updateSections() {
+        Qt.callLater(pinSections)
+    }
+
+    function pinSections() {
+        scroll.settle()
+        const all = sections.filter(section => section.visible)
+            .map(section => ({ section: section, top: section.mapToItem(scroll.contentItem, 0, 0).y }))
+            .sort((a, b) => a.top - b.top)
+        all.forEach((entry, i) => {
+            const height = entry.section.pinnedHeight
+            const end = i + 1 < all.length ? all[i + 1].top : scroll.contentHeight
+            const current = pinsSections && scroll.contentY > entry.top
+            entry.section.pinOffset = !current ? 0
+                : Math.max(0, Math.min(scroll.contentY, end - height) - entry.top)
+            // Wer schon weggeschoben ist, ist nicht mehr zu sehen.
+            entry.section.pinned = current && scroll.contentY <= end - height
+        })
+        scroll.topInset = pinsSections
+            ? Math.max(0, ...all.map(entry => entry.section.pinnedHeight)) : 0
+    }
+
+    onPinsSectionsChanged: updateSections()
     Component.onCompleted: model.clearError()
 
     ScrollPage {
@@ -46,6 +83,8 @@ Item {
         maximumWidth: Theme.formWidth
         bottomPadding: 36
         spacing: 24
+        onContentYChanged: root.pinSections() // sofort, damit nichts nachzieht
+        onContentHeightChanged: root.updateSections()
 
         Text {
             Layout.fillWidth: true

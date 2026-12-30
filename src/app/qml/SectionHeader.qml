@@ -7,6 +7,7 @@ RowLayout {
     id: root
 
     property string title
+    property string number // steht grau vor dem Titel, zum Beispiel bei einer Wohnung
     property string symbol: "plus"
     property string actionText // leer, wenn es hier nichts zu tun gibt
 
@@ -16,6 +17,13 @@ RowLayout {
     signal pdfRequested()
 
     spacing: Theme.spacing
+
+    Text {
+        visible: root.number.length > 0
+        text: root.number
+        color: Theme.textMuted
+        font.pixelSize: Theme.fontLarge
+    }
 
     Text {
         text: root.title

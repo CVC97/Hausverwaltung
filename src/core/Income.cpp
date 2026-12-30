@@ -111,7 +111,8 @@ Income::Result Income::evaluate(const QDate &day, const QList<Apartment> &apartm
             result.lines.append(line);
         }
         if (!rented)
-            result.lines.append({apartment, {}, {}, {}});
+            result.lines.append({apartment, {}, {}, {},
+                                 Billing::vacantText(apartment, tenancies, result.month)});
     }
     addNames(result.problems, QStringLiteral("Monatsbeträge fehlen"), withoutPayment);
     addNames(result.problems, QStringLiteral("Kaltmiete fehlt"), withoutRent);

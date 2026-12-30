@@ -32,6 +32,7 @@ Rectangle {
     signal themeToggled()
     signal zoomInRequested()
     signal zoomOutRequested()
+    signal installRequested()
 
     component Separator: Rectangle {
         Layout.leftMargin: root.separatorGap - 8
@@ -175,6 +176,7 @@ Rectangle {
                 objectName: "updatePanel"
                 parent: updateButton
                 updates: root.updates
+                onInstallRequested: root.installRequested()
             }
         }
 

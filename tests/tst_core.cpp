@@ -219,7 +219,9 @@ private slots:
                   u"INSERT INTO apartment (id, house_id, name) VALUES ('a', '%1', 'Wohnung 2'),"
                   u" ('b', '%1', '2. OG'), ('c', '%1', '1. OG rechts'), ('d', '%1', '1. OG links'),"
                   u" ('e', '%1', 'EG'), ('f', '%1', 'EG')"_s.arg(house),
-                  u"DROP TABLE vacancy_value"_s, u"ALTER TABLE tenancy DROP COLUMN title"_s,
+                  u"DROP TABLE vacancy_value"_s,
+                  u"ALTER TABLE apartment DROP COLUMN vacant_since"_s,
+                  u"ALTER TABLE tenancy DROP COLUMN title"_s,
                   u"PRAGMA user_version = 10"_s})
                 QVERIFY2(query.exec(statement), qPrintable(statement));
         }
@@ -577,7 +579,6 @@ private slots:
         const QString house = HouseRepository(*m_db).all()->at(0).id;
         Apartment empty{{}, house, u"OG"_s, {}};
         QVERIFY(ApartmentRepository(*m_db).save(empty));
-        const auto apartments = *ApartmentRepository(*m_db).ofHouse(house, {2025, 12, 31});
         auto tenancies = *TenancyRepository(*m_db).ofHouse(house);
         std::sort(tenancies.begin(), tenancies.end(),
                   [](const Tenancy &a, const Tenancy &b) { return a.start < b.start; });
@@ -591,9 +592,11 @@ private slots:
         statement.tenants.insert(tenancies.at(1).id, {30000, {}, 0, 0});
         statement.vacancies.insert({apartment, tenancies.at(0).id}, 5000);
         statement.vacancies.insert({empty.id, {}}, 0);
-        QVERIFY2(repository.save(statement), qPrintable(repository.errorString()));
+        QVERIFY2(repository.save(statement, {{empty.id, {2025, 1, 1}}}),
+                 qPrintable(repository.errorString()));
         statement = *repository.find(statement.id);
         QCOMPARE(statement.vacancies.size(), 2);
+        const auto apartments = *ApartmentRepository(*m_db).ofHouse(house, {2025, 12, 31});
 
         // Jeder Leerstand einzeln, eingereiht zwischen den Mietern. 0 € gilt als eingetragen.
         Billing::Result result = Billing::calculate(statement, apartments, tenancies);
@@ -605,7 +608,7 @@ private slots:
         QCOMPARE(result.vacancies.at(2).position, 2);
         QCOMPARE(result.vacancies.at(2).heatingCents, std::optional<qint64>(0));
         QCOMPARE(result.problems,
-                 QStringList(u"Heizkosten fehlen: Leerstand EG, 01.10.2025 bis 31.12.2025"_s));
+                 QStringList(u"Heizkosten fehlen: Leerstand 1 · EG, 01.10.2025 bis 31.12.2025"_s));
         QVERIFY(result.shares.at(1).balanceCents()); // der Brief geht trotzdem
         QCOMPARE(result.distributedCents, 70000); // Leerstand trägt der Vermieter
 
@@ -629,6 +632,83 @@ private slots:
         QCOMPARE(rows(u"vacancy_value"_s), 1);
         QVERIFY(repository.remove(statement.id));
         QCOMPARE(rows(u"vacancy_value"_s), 0);
+    }
+
+    // Fehlt nur ein früherer Mieter, zahlen die anderen zu viel. Das muss jemand klären.
+    void timeBeforeFirstTenantNeedsConfirmation()
+    {
+        QList<Apartment> apartments{{u"a"_s, {}, u"EG"_s, 5000, 1}, {u"b"_s, {}, u"OG"_s, 5000, 2}};
+        QList<Tenancy> tenancies{{u"t"_s, u"a"_s, u"T"_s, {2020, 1, 1}, {}, 2},
+                                 {u"neu"_s, u"b"_s, u"N"_s, {2025, 7, 1}, {}, 1}};
+        Statement statement;
+        statement.year = 2025;
+        statement.costs = {{u"Müll"_s, CostKey::Persons, 10000}, {u"Garten"_s, CostKey::Unit, 10000},
+                           {u"Heizung"_s, CostKey::Heating, 10000}};
+        for (const QString &id : {u"t"_s, u"neu"_s})
+            statement.tenants.insert(id, {5000, {}, 0, 0});
+        const QString missing = u"Kein Mieter eingetragen: 2 · OG (01.01.2025 bis 30.06.2025)"_s;
+
+        Billing::Result result = Billing::calculate(statement, apartments, tenancies);
+        QCOMPARE(result.vacancies.size(), 1);
+        QVERIFY(result.vacancies.at(0).beforeFirst);
+        QVERIFY(!result.vacancies.at(0).confirmed);
+        QCOMPARE(result.problems, QStringList(missing));
+        const Billing::Share &share = result.shares.at(0);
+        QCOMPARE(share.lines.at(0).missing, missing); // hängt an den Personentagen
+        QCOMPARE(share.lines.at(1).amountCents, 5000); // hängt nicht am früheren Mieter
+        QVERIFY(!share.balanceCents());
+        QCOMPARE(Billing::vacantText(apartments.at(1), tenancies, {2025, 6, 30}),
+                 u"KEIN MIETER EINGETRAGEN"_s);
+
+        // Andere Lücken stehen trotzdem gleich mit da.
+        tenancies[0].persons.reset();
+        QCOMPARE(Billing::calculate(statement, apartments, tenancies).problems,
+                 (QStringList{missing, u"Personenzahl fehlt: T"_s}));
+        tenancies[0].persons = 2;
+
+        // Bestätigt leer ab 2025: Das gilt nicht auch schon für die Jahre davor.
+        apartments[1].vacantSince = QDate(2025, 1, 1);
+        result = Billing::calculate(statement, apartments, tenancies);
+        QCOMPARE(result.problems,
+                 QStringList(u"Heizkosten fehlen: Leerstand 2 · OG, 01.01.2025 bis 30.06.2025"_s));
+        QCOMPARE(result.shares.at(0).lines.at(0).amountCents, 7987); // 730 von 914 Personentagen
+        QVERIFY(result.shares.at(0).balanceCents());
+        QCOMPARE(Billing::vacantText(apartments.at(1), tenancies, {2025, 6, 30}), u"LEERSTAND"_s);
+        statement.year = 2024;
+        QVERIFY(!Billing::calculate(statement, apartments, tenancies).vacancies.at(0).confirmed);
+        statement.year = 2025;
+
+        // Oder der frühere Mieter wird nachgetragen: Danach ist es ein gewöhnlicher Leerstand.
+        apartments[1].vacantSince = {};
+        tenancies.append({u"alt"_s, u"b"_s, u"A"_s, {2020, 1, 1}, QDate(2024, 12, 31)});
+        result = Billing::calculate(statement, apartments, tenancies);
+        QVERIFY(!result.vacancies.at(0).beforeFirst);
+        QVERIFY(result.vacancies.at(0).confirmed);
+        QVERIFY(result.shares.at(0).lines.at(0).missing.isEmpty());
+    }
+
+    void confirmedVacancyIsStoredWithStatement()
+    {
+        const QString id = addApartment(u"Haus"_s, u"EG"_s);
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        ApartmentRepository apartments(*m_db);
+        StatementRepository repository(*m_db);
+        const auto since = [&] { return apartments.find(id, {2025, 1, 1})->vacantSince; };
+        Statement statement;
+        statement.houseId = house;
+        QVERIFY(!repository.save(statement, {{id, {2025, 1, 1}}})); // ohne Jahr
+        QVERIFY(!since().isValid());
+        statement.year = 2025;
+        QVERIFY(repository.save(statement, {{id, {2025, 1, 1}}}));
+        QCOMPARE(since(), QDate(2025, 1, 1));
+
+        // Weder die Abrechnung noch die Wohnung verlieren es beim nächsten Speichern.
+        QVERIFY(repository.save(statement));
+        Apartment apartment = *apartments.find(id, {2025, 1, 1});
+        QVERIFY(apartments.save(apartment));
+        QCOMPARE(since(), QDate(2025, 1, 1));
+        QVERIFY(repository.save(statement, {{id, QDate()}}));
+        QVERIFY(!since().isValid());
     }
 
     void missingValuesAreNamed()
@@ -660,8 +740,9 @@ private slots:
 
     void personChangesCountByDay()
     {
-        const QList<Apartment> apartments{{u"a"_s, {}, u"A"_s, 5000}, {u"b"_s, {}, u"B"_s, 5000},
+        QList<Apartment> apartments{{u"a"_s, {}, u"A"_s, 5000}, {u"b"_s, {}, u"B"_s, 5000},
                                           {u"c"_s, {}, u"Leer"_s, 5000}};
+        apartments[2].vacantSince = QDate(2020, 1, 1);
         // Ab 15.06. drei statt zwei Personen: 165 Tage zu zweit, 200 Tage zu dritt.
         // Änderungen aus anderen Jahren zählen nur mit ihrem Stand.
         QList<Tenancy> tenancies{
@@ -1077,7 +1158,9 @@ private slots:
                                    u"ALTER TABLE cost DROP COLUMN is_water"_s,
                                    u"ALTER TABLE statement ADD COLUMN water_milli INTEGER"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN salutation"_s,
-                                   u"DROP TABLE vacancy_value"_s, u"ALTER TABLE tenancy DROP COLUMN title"_s,
+                                   u"DROP TABLE vacancy_value"_s,
+                  u"ALTER TABLE apartment DROP COLUMN vacant_since"_s,
+                  u"ALTER TABLE tenancy DROP COLUMN title"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN street"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN town"_s,
                                    u"PRAGMA user_version = 3"_s};

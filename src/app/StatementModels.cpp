@@ -266,7 +266,11 @@ QVariantList StatementModel::tenants(const QString &year)
                                     {u"vacant"_s, true},
                                     {u"apartmentId"_s, vacant.apartmentId},
                                     {u"afterTenancyId"_s, vacant.vacancy.afterTenancyId},
-                                    {u"tenant"_s, u"LEERSTAND"_s},
+                                    {u"beforeFirst"_s, vacant.beforeFirst},
+                                    {u"confirmed"_s, vacant.confirmed},
+                                    {u"from"_s, vacant.vacancy.from},
+                                    {u"tenant"_s, Billing::vacantText(vacant.confirmed)},
+                                    {u"number"_s, QString::number(vacant.apartmentNumber)},
                                     {u"place"_s, u"%1, %2 bis %3"_s.arg(
                                          vacant.apartmentName, Format::date(vacant.vacancy.from),
                                          Format::date(*vacant.vacancy.to))},
@@ -285,6 +289,7 @@ QVariantList StatementModel::tenants(const QString &year)
         list.append(QVariantMap{{u"id"_s, share.tenancy.id},
                                 {u"vacant"_s, false},
                                 {u"tenant"_s, share.tenancy.tenant},
+                                {u"number"_s, QString::number(share.apartmentNumber)},
                                 {u"place"_s, place},
                                 {u"persons"_s, spansText(share.spans)},
                                 {u"operatingPrepaid"_s, moneyText(share.operatingPrepaidCents)},
@@ -314,12 +319,12 @@ QVariantMap StatementModel::heatingCheck(const QString &total, const QStringList
     const auto all = Format::parseMoney(total);
     if (!all)
         return {{u"sum"_s, u"Heizkosten zugeordnet: %1"_s.arg(euro(sum))},
-                {u"rest"_s, u"Der Gesamtbetrag oben fehlt noch."_s}};
+                {u"rest"_s, u"Gesamtbetrag fehlt noch"_s}};
     const qint64 rest = *all - sum;
     return {{u"sum"_s, u"Heizkosten zugeordnet: %1 von %2"_s.arg(euro(sum), euro(*all))},
-            {u"rest"_s, rest > 0 ? u"Noch nicht zugeordnet: %1"_s.arg(euro(rest))
-                        : rest < 0 ? u"Zu viel zugeordnet: %1"_s.arg(euro(-rest))
-                                   : u"Es ist alles zugeordnet."_s}};
+            {u"rest"_s, rest > 0 ? u"Noch %1"_s.arg(euro(rest))
+                        : rest < 0 ? u"%1 zu viel"_s.arg(euro(-rest))
+                                   : u"Alles zugeordnet"_s}};
 }
 
 QString StatementModel::save(const QVariantMap &values)
@@ -353,6 +358,7 @@ QString StatementModel::save(const QVariantMap &values)
         statement.costs.append(cost);
     }
 
+    QHash<QString, QDate> vacantSince; // was sich an den Bestätigungen ändert
     const QVariantMap entries = values.value(u"tenants"_s).toMap();
     const QVariantList tenants = this->tenants(QString::number(statement.year));
     for (const QVariant &item : tenants) {
@@ -370,6 +376,11 @@ QString StatementModel::save(const QVariantMap &values)
                                 .arg(name));
         }
         if (tenant.value(u"vacant"_s).toBool()) {
+            const bool before = tenant.value(u"confirmed"_s).toBool();
+            const bool confirmed = entry.value(u"confirmed"_s, before).toBool();
+            if (confirmed != before)
+                vacantSince.insert(tenant.value(u"apartmentId"_s).toString(),
+                                   confirmed ? tenant.value(u"from"_s).toDate() : QDate());
             if (result.heatingCents)
                 statement.vacancies.insert({tenant.value(u"apartmentId"_s).toString(),
                                             tenant.value(u"afterTenancyId"_s).toString()},
@@ -405,7 +416,7 @@ QString StatementModel::save(const QVariantMap &values)
             statement.tenants.insert(id, result);
     }
 
-    if (!m_repository.save(statement))
+    if (!m_repository.save(statement, vacantSince))
         return fail(m_repository.errorString());
     load(m_houseId);
     return statement.id;
@@ -465,7 +476,8 @@ bool BillingModel::load(const QString &statementId)
                      u"%1, %2 bis %3"_s.arg(share.apartmentName, Format::date(share.from),
                                             Format::date(share.to)),
                      balance ? balanceTitle(*balance) + u" "_s + euro(std::abs(*balance))
-                             : u"unvollständig"_s});
+                             : u"unvollständig"_s,
+                     QString::number(share.apartmentNumber)});
     }
     setRows(rows);
 

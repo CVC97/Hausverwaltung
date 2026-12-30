@@ -25,15 +25,19 @@ public:
 
     // values enthält year, costs als Liste von { name, key, amount, isWater } und tenants
     // als { <ID aus tenants()>: { heating, water,
-    // operatingPrepaid, heatingPrepaid } }, bei einem Leerstand nur heating.
+    // operatingPrepaid, heatingPrepaid } }, bei einem Leerstand nur heating. Beim Speichern
+    // kann dort auch confirmed stehen, siehe tenants().
     Q_INVOKABLE QVariantMap values(const QString &id);
     // Vorschlag für eine neue Abrechnung: Posten und Schlüssel wie im letzten Jahr.
     Q_INVOKABLE QVariantMap defaults();
-    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, vacant, tenant, place, persons,
+    // Wer in dem Jahr hier gewohnt hat, als Liste von { id, vacant, tenant, number, place, persons,
     // operatingPrepaid, heatingPrepaid, water }. Die Vorauszahlungen ergeben sich aus den
     // Monatsbeträgen, water aus den Wasserständen; leer, wenn es keine gibt. Dazwischen steht
-    // jeder Leerstand mit vacant = true, apartmentId und afterTenancyId.
+    // jeder Leerstand mit vacant = true, apartmentId und afterTenancyId. beforeFirst heißt: vor
+    // dem ersten Mieter; confirmed, ob die Wohnung da bestätigt leer stand.
     Q_INVOKABLE QVariantList tenants(const QString &year);
+    // „LEERSTAND“ oder „KEIN MIETER EINGETRAGEN“, siehe Billing::vacantText.
+    Q_INVOKABLE QString vacantText(bool confirmed) const { return Billing::vacantText(confirmed); }
     // Verteilungsschlüssel zur Auswahl, als Liste von { value, text }.
     Q_INVOKABLE QVariantList keys() const;
     // Vergleicht die einzelnen Heizkosten mit dem Gesamtbetrag, als { sum, rest }. Alles so,

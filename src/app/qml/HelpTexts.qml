@@ -162,8 +162,10 @@ QtObject {
                    + "eine Rechnung, können Sie trotzdem speichern und sie später ergänzen.",
             actions: ["Eingabetaste: zum nächsten Feld, nach dem letzten wird gespeichert",
                       "Vorauszahlung leeren: Es gelten wieder die vereinbarten Monatsbeträge",
-                      "LEERSTAND: die Heizkosten des Messdienstes für die leere Wohnung. Ganz "
-                      + "unten steht, ob alle Heizkosten zugeordnet sind"],
+                      "LEERSTAND: die Heizkosten des Messdienstes für die leere Wohnung. Unter "
+                      + "„Angaben je Mieter“ steht, ob alle Heizkosten zugeordnet sind",
+                      "KEIN MIETER EINGETRAGEN: Wohnte hier vorher jemand, diesen Mieter bei der "
+                      + "Wohnung anlegen. Sonst angeben, dass sie leer war"],
             symbols: [{ symbol: "plus", text: "Weiteren Posten hinzufügen" }]
         },
         waterForm: {

@@ -7,6 +7,11 @@
 #include <QSqlQuery>
 #include <QUuid>
 
+QString Apartment::label(int number, const QString &name)
+{
+    return number > 0 ? QStringLiteral("%1 · %2").arg(QString::number(number), name) : name;
+}
+
 std::optional<QList<Apartment>> ApartmentRepository::ofHouse(const QString &houseId,
                                                              const QDate &today)
 {
@@ -30,7 +35,7 @@ std::optional<QList<Apartment>> ApartmentRepository::select(const QString &colum
     query.prepare(QStringLiteral(
         "SELECT a.id, a.name, a.area_centi,"
         " (SELECT count(*) FROM tenancy n WHERE n.apartment_id = a.id),"
-        " t.tenant, t.start_date, a.house_id, a.number"
+        " t.tenant, t.start_date, a.house_id, a.number, a.vacant_since"
         " FROM apartment a LEFT JOIN tenancy t ON t.apartment_id = a.id"
         "  AND t.start_date <= ? AND (t.end_date IS NULL OR t.end_date >= ?)"
         " WHERE %1 = ? ORDER BY %2")
@@ -54,6 +59,7 @@ std::optional<QList<Apartment>> ApartmentRepository::select(const QString &colum
         apartment.tenancyCount = query.value(3).toInt();
         apartment.currentTenant = query.value(4).toString();
         apartment.currentSince = QDate::fromString(query.value(5).toString(), Qt::ISODate);
+        apartment.vacantSince = QDate::fromString(query.value(8).toString(), Qt::ISODate);
         apartments.append(apartment);
     }
     return apartments;

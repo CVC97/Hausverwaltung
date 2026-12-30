@@ -64,6 +64,7 @@ struct Share
     QDate to;
     QList<Line> lines;               // ein Eintrag je Zähler der Wohnung
     std::optional<qint64> sumMilli = {}; // leer, solange etwas fehlt
+    int apartmentNumber = 0;
 };
 
 struct Result

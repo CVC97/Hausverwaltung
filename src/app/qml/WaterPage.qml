@@ -13,6 +13,8 @@ Item {
     property string savedPath    // gerade gespeichertes PDF
     property string errorMessage // warum das Speichern nicht ging
 
+    property real numberWidth: 0 // Breite der längsten Wohnungsnummer
+
     signal upRequested()
     signal editRequested()
     signal removeRequested()
@@ -47,36 +49,36 @@ Item {
             onRemoveRequested: root.removeRequested()
         }
 
-        ScrollPage {
+        HeadPage {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: 48
 
-            SectionHeader {
-                Layout.fillWidth: true
-                title: "Verbrauch je Mieter"
-                pdfText: (root.sheet.shares ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
-                onPdfRequested: root.pdfRequested()
-            }
+            head: [
+                SectionHeader {
+                    Layout.fillWidth: true
+                    title: "Verbrauch je Mieter"
+                    pdfText: (root.sheet.shares ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
+                    onPdfRequested: root.pdfRequested()
+                },
+                ErrorNote {
+                    Layout.fillWidth: true
+                    message: root.errorMessage
+                },
+                Text {
+                    Layout.fillWidth: true
+                    visible: root.savedPath.length > 0
+                    text: "Gespeichert unter: " + root.savedPath
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.pixelSize: Theme.fontNormal
+                    wrapMode: Text.Wrap
+                }
+            ]
 
             ErrorNote {
                 Layout.fillWidth: true
                 message: root.sheet.problems ?? ""
-            }
-
-            ErrorNote {
-                Layout.fillWidth: true
-                message: root.errorMessage
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: root.savedPath.length > 0
-                text: "Gespeichert unter: " + root.savedPath
-                textFormat: Text.PlainText
-                color: Theme.text
-                font.pixelSize: Theme.fontNormal
-                wrapMode: Text.Wrap
             }
 
             Text {
@@ -116,6 +118,15 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 24
+
+                            Text {
+                                Layout.preferredWidth: root.numberWidth
+                                text: card.modelData.apartmentNumber
+                                color: Theme.textMuted
+                                font.pixelSize: Theme.fontLarge
+                                onImplicitWidthChanged:
+                                    root.numberWidth = Math.max(root.numberWidth, implicitWidth)
+                            }
 
                             ColumnLayout {
                                 Layout.fillWidth: true

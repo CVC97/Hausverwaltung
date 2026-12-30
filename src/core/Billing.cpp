@@ -116,6 +116,26 @@ QList<Billing::Vacancy> Billing::vacancies(QList<Tenancy> tenancies, const QDate
     return result;
 }
 
+bool Billing::everRented(const QList<Tenancy> &tenancies, const QString &apartmentId,
+                         const QDate &day)
+{
+    return std::any_of(tenancies.begin(), tenancies.end(), [&](const Tenancy &tenancy) {
+        return tenancy.apartmentId == apartmentId && tenancy.start <= day;
+    });
+}
+
+QString Billing::vacantText(bool confirmed)
+{
+    return confirmed ? QStringLiteral("LEERSTAND") : QStringLiteral("KEIN MIETER EINGETRAGEN");
+}
+
+QString Billing::vacantText(const Apartment &apartment, const QList<Tenancy> &tenancies,
+                            const QDate &day)
+{
+    return vacantText(everRented(tenancies, apartment.id, day)
+                      || (apartment.vacantSince.isValid() && apartment.vacantSince <= day));
+}
+
 std::optional<Billing::Prepaid> Billing::agreedPrepaid(const Tenancy &tenancy, int year)
 {
     if (!inYear(tenancy, year))
@@ -154,7 +174,7 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
         if (apartment.areaCenti)
             totalArea += *apartment.areaCenti;
         else
-            withoutArea.append(apartment.name);
+            withoutArea.append(apartment.label());
     }
 
     qint64 allPersonDays = 0;
@@ -163,13 +183,26 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
     QStringList withoutPersons;
     QStringList withoutWater;
     QStringList withoutPrepaid;
+    QStringList withoutTenant; // Zeiten, in denen vielleicht ein Mieter fehlt
     QHash<QString, qint64> areas;
     for (const Apartment &apartment : apartments) {
         areas.insert(apartment.id, apartment.areaCenti.value_or(0));
         const QList<Tenancy> here = inYear(tenancies, apartment.id, statement.year);
         const QList<Vacancy> gaps = vacancies(here, result.from, result.to);
         for (const Vacancy &gap : gaps) {
-            VacantShare vacant{apartment.id, apartment.name, gap, {}, result.shares.size()};
+            VacantShare vacant;
+            vacant.apartmentId = apartment.id;
+            vacant.apartmentName = apartment.name;
+            vacant.apartmentNumber = apartment.number;
+            vacant.vacancy = gap;
+            vacant.beforeFirst = !everRented(tenancies, apartment.id, gap.from);
+            vacant.confirmed = !vacant.beforeFirst
+                || (apartment.vacantSince.isValid() && apartment.vacantSince <= gap.from);
+            if (!vacant.confirmed)
+                withoutTenant.append(QStringLiteral("%1 (%2 bis %3)")
+                                         .arg(apartment.label(), Format::date(gap.from),
+                                              Format::date(*gap.to)));
+            vacant.position = result.shares.size();
             vacant.position += std::count_if(here.begin(), here.end(), [&](const Tenancy &tenancy) {
                 return tenancy.start < gap.from;
             });
@@ -184,6 +217,7 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             Share share;
             share.tenancy = tenancy;
             share.apartmentName = apartment.name;
+            share.apartmentNumber = apartment.number;
             share.from = std::max(tenancy.start, result.from);
             share.to = std::min(tenancy.end.value_or(result.to), result.to);
             share.days = static_cast<int>(share.from.daysTo(share.to)) + 1;
@@ -222,6 +256,11 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             result.problems.append(problem);
     };
 
+    // Wer nicht eingetragen ist, fehlt bei den Personentagen und beim Verbrauch.
+    const QString tenantMissing = missingText(QStringLiteral("Kein Mieter eingetragen"),
+                                              withoutTenant);
+    addProblem(tenantMissing);
+
     for (const Cost &cost : statement.costs) {
         result.totalCents += cost.amountCents.value_or(0);
         if (!cost.amountCents)
@@ -250,7 +289,8 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
                                                    line.total * result.days);
                     break;
                 case CostKey::Persons:
-                    line.missing = personsMissing;
+                    line.missing = tenantMissing.isEmpty() ? personsMissing : tenantMissing;
+                    addProblem(personsMissing); // beides nennen
                     line.share = personDays(share);
                     line.total = allPersonDays;
                     if (line.missing.isEmpty() && allPersonDays == 0)
@@ -260,7 +300,8 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
                     break;
                 case CostKey::Water:
                     // Der Preis je m³ ergibt sich aus dem Verbrauch aller Mieter zusammen.
-                    line.missing = waterMissing;
+                    line.missing = tenantMissing.isEmpty() ? waterMissing : tenantMissing;
+                    addProblem(waterMissing);
                     if (line.missing.isEmpty() && waterSum == 0)
                         line.missing = QStringLiteral("Wasserverbrauch ist überall 0");
                     line.share = share.waterMilli.value_or(0);
@@ -286,12 +327,15 @@ Billing::Result Billing::calculate(const Statement &statement, const QList<Apart
             share.lines.append(line);
         }
 
+        // Fehlt vor dem ersten Mieter vielleicht noch jemand, ist erst das zu klären.
         // Die Briefe der Mieter hängen davon nicht ab, deshalb gelten sie weiter als vollständig.
         if (cost.key == CostKey::Heating && cost.amountCents) {
             for (const VacantShare &vacant : std::as_const(result.vacancies)) {
-                if (!vacant.heatingCents)
+                if (vacant.confirmed && !vacant.heatingCents)
                     addProblem(QStringLiteral("Heizkosten fehlen: Leerstand %1, %2 bis %3")
-                                   .arg(vacant.apartmentName, Format::date(vacant.vacancy.from),
+                                   .arg(Apartment::label(vacant.apartmentNumber,
+                                                         vacant.apartmentName),
+                                        Format::date(vacant.vacancy.from),
                                         Format::date(*vacant.vacancy.to)));
             }
         }

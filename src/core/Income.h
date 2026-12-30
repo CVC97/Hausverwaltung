@@ -22,6 +22,7 @@ struct Line
     std::optional<Tenancy> tenancy; // leer, wenn die Wohnung in dem Monat nicht vermietet ist
     Payment payment;                // was in dem Monat gilt; ohne Beträge, wenn sie fehlen
     std::optional<Payment> next;    // die nächste Änderung danach
+    QString vacantText = {};        // steht statt des Mieters da, siehe Billing::vacantText
 
     // Kaltmiete je m², gerundet. Leer, wenn Miete oder Wohnfläche fehlt.
     std::optional<qint64> centsPerSquareMeter() const;

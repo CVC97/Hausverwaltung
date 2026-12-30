@@ -62,6 +62,8 @@ qt_add_executable(tst_update
     "${PROJECT_SOURCE_DIR}/src/app/UpdateModel.cpp"
 )
 target_include_directories(tst_update PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+target_compile_definitions(tst_update PRIVATE
+    APP_VERSION="${PROJECT_VERSION}" CHANGELOG="${PROJECT_SOURCE_DIR}/CHANGELOG.md")
 target_link_libraries(tst_update PRIVATE Qt6::Network Qt6::Test)
 add_test(NAME update COMMAND tst_update)
 

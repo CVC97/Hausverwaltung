@@ -29,6 +29,7 @@ set(qml_files
     qml/AppScrollBar.qml
     qml/AppTextField.qml
     qml/BillingRow.qml
+    qml/BulletPoint.qml
     qml/ButtonPanel.qml
     qml/ButtonRow.qml
     qml/Breadcrumbs.qml
@@ -40,6 +41,7 @@ set(qml_files
     qml/DataPage.qml
     qml/ErrorNote.qml
     qml/HandCursor.qml
+    qml/HeadPage.qml
     qml/HelpPanel.qml
     qml/HelpTexts.qml
     qml/Icon.qml
@@ -94,6 +96,12 @@ qt_add_resources(hausverwaltung logo
     PREFIX /logo
     BASE "${PROJECT_SOURCE_DIR}/assets/logo"
     FILES "${PROJECT_SOURCE_DIR}/assets/logo/logo.png"
+)
+
+qt_add_resources(hausverwaltung changelog
+    PREFIX /
+    BASE "${PROJECT_SOURCE_DIR}"
+    FILES "${PROJECT_SOURCE_DIR}/CHANGELOG.md"
 )
 
 if(WIN32)

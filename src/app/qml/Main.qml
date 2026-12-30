@@ -257,8 +257,33 @@ Window {
         leave(() => Qt.callLater(finishClosing)) // erst eine Rückfrage zu Ende bringen
     }
 
-    function finishClosing() {
+    // Fragt wie beim Beenden nach, sichert, startet das Installationsprogramm und beendet das
+    // Programm. Geht auch, wenn sich die Daten nicht öffnen lassen: Vielleicht hilft gerade das.
+    function installUpdate() {
+        if (startupError.length > 0)
+            quitForUpdate()
+        else
+            leave(() => Qt.callLater(finishClosing, true))
+    }
+
+    function quitForUpdate() {
+        if (updates.install()) {
+            closeConfirmed = true
+            Qt.callLater(window.close)
+        }
+    }
+
+    Connections {
+        target: window.updates
+        function onFetched() { window.installUpdate() }
+    }
+
+    function finishClosing(forUpdate = false) {
         const quit = () => {
+            if (forUpdate) {
+                quitForUpdate()
+                return
+            }
             closeConfirmed = true
             Qt.callLater(window.close)
         }
@@ -266,7 +291,8 @@ Window {
         if (problem.length === 0)
             quit()
         else
-            confirm.ask("Ohne Kopie beenden?", problem, "Zurück", "Trotzdem beenden", quit)
+            confirm.ask("Ohne Kopie beenden?", problem, "Zurück",
+                        forUpdate ? "Trotzdem aktualisieren" : "Trotzdem beenden", quit)
     }
 
     // --- Anlegen, Bearbeiten, Löschen ---
@@ -549,6 +575,7 @@ Window {
             onThemeToggled: settings.dark = !settings.dark
             helpTopic: window.helpTopic
             updates: window.updates
+            onInstallRequested: window.installUpdate()
             zoomPercent: zoom.percent
             canZoomIn: zoom.canGrow
             canZoomOut: zoom.canShrink

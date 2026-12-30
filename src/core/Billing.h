@@ -42,6 +42,7 @@ struct Share
 {
     Tenancy tenancy;
     QString apartmentName;
+    int apartmentNumber = 0;
     QDate from; // Zeitraum des Mieters innerhalb des Jahres
     QDate to;
     int days = 0;
@@ -79,8 +80,13 @@ struct VacantShare
 {
     QString apartmentId;
     QString apartmentName;
+    int apartmentNumber = 0;
     Vacancy vacancy; // to ist immer gesetzt
     std::optional<qint64> heatingCents;
+    // Die Zeit vor dem ersten Mieter, der je eingetragen wurde. Ob die Wohnung da wirklich leer
+    // stand, muss jemand bestätigen: Fehlt nur ein früherer Mieter, zahlen die anderen zu viel.
+    bool beforeFirst = false;
+    bool confirmed = true;
     qsizetype position = 0; // steht vor dem Mieter mit diesem Platz in Result::shares
 
     VacancyKey key() const { return {apartmentId, vacancy.afterTenancyId}; }
@@ -111,6 +117,14 @@ QList<Tenancy> inYear(const QList<Tenancy> &tenancies, const QString &apartmentI
 // Zeitraum unbegrenzt in die Zukunft.
 QList<Vacancy> vacancies(QList<Tenancy> tenancies, const QDate &from,
                          const std::optional<QDate> &to = {});
+
+// Ob an dem Tag schon einmal jemand in der Wohnung gewohnt hat.
+bool everRented(const QList<Tenancy> &tenancies, const QString &apartmentId, const QDate &day);
+
+// Was statt eines Mieters dasteht, wenn die Wohnung an dem Tag nicht vermietet ist: „LEERSTAND“,
+// oder „KEIN MIETER EINGETRAGEN“ vor dem ersten Mieter, solange das niemand bestätigt hat.
+QString vacantText(bool confirmed);
+QString vacantText(const Apartment &apartment, const QList<Tenancy> &tenancies, const QDate &day);
 
 // Summe der Monatsbeträge im Jahr. Jeder angefangene Monat zählt voll. Leer, wenn für einen
 // Monat die Nebenkosten oder deren Aufteilung fehlen.

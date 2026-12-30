@@ -77,27 +77,10 @@ ButtonPanel {
             Repeater {
                 model: root.help?.actions ?? []
 
-                RowLayout {
-                    id: action
-
+                BulletPoint {
                     required property string modelData
 
-                    Layout.fillWidth: true
-                    spacing: 14
-
-                    Rectangle {
-                        Layout.alignment: Qt.AlignTop
-                        Layout.topMargin: 8
-                        Layout.leftMargin: 8
-                        Layout.rightMargin: 8
-                        Layout.preferredWidth: 6
-                        Layout.preferredHeight: 6
-                        color: Theme.accent
-                    }
-
-                    Paragraph {
-                        text: action.modelData
-                    }
+                    text: modelData
                 }
             }
 

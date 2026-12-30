@@ -9,6 +9,7 @@ FormPage {
 
     readonly property var source: itemId.length > 0 ? initial : model.defaults()
     readonly property var tenants: model.tenants(yearField.text)
+    readonly property var vacantTexts: model.vacantTexts(yearField.text)
     // Letzter Stand des Vorjahres je Zähler.
     readonly property var previous: model.previous(itemId, yearField.text)
 
@@ -131,6 +132,7 @@ FormPage {
             FormSection {
                 objectName: "apartment" + apartmentRow.index
                 title: apartmentRow.modelData.name
+                number: apartmentRow.modelData.number
                 hint: apartmentRow.meters.length === 0
                       ? "Für diese Wohnung ist kein Zähler eingetragen." : ""
                 actionText: "Zähler für „" + apartmentRow.modelData.name + "“ hinzufügen"
@@ -150,8 +152,9 @@ FormPage {
                 // Auch eine leere Wohnung hat Zähler, nur keine Stände.
                 model: apartmentRow.tenants.length > 0
                        ? apartmentRow.tenants
-                       : [{ id: "", text: "LEERSTAND, ganzes Jahr",
-                            startLabel: "", endLabel: "" }]
+                       : [{ id: "", startLabel: "", endLabel: "",
+                            text: (form.vacantTexts[apartmentRow.modelData.id] ?? "LEERSTAND")
+                                  + ", ganzes Jahr" }]
 
                 TenantBlock {
                     id: block

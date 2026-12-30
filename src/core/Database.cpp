@@ -250,6 +250,11 @@ const QList<QStringList> &migrations()
             QStringLiteral("CREATE INDEX vacancy_value_apartment ON vacancy_value(apartment_id)"),
             QStringLiteral("CREATE INDEX vacancy_value_tenancy ON vacancy_value(after_tenancy_id)"),
         },
+        {
+            // Ab wann feststeht, dass die Wohnung bis zu ihrem ersten Mieter leer stand.
+            // NULL = nicht bekannt, vielleicht fehlt nur ein früherer Mieter.
+            QStringLiteral("ALTER TABLE apartment ADD COLUMN vacant_since TEXT"),
+        },
     };
     return list;
 }

@@ -4,8 +4,9 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 
 // Einnahmen eines Hauses in einem Monat: je Mieter eine Zeile, darunter die Summen des Monats
-// und des Jahres. Hier wird nichts eingegeben, alles steht beim Mieter.
-ScrollPage {
+// und des Jahres. Hier wird nichts eingegeben, alles steht beim Mieter. Monat und Spaltentitel
+// bleiben beim Scrollen stehen.
+HeadPage {
     id: root
 
     property var income: ({}) // siehe IncomeModel::of
@@ -125,67 +126,66 @@ ScrollPage {
         }
     }
 
-    SectionHeader {
-        Layout.fillWidth: true
-        Layout.preferredHeight: 48 // so hoch wie in den Ansichten mit Plus
-        title: "Einnahmen"
-        pdfText: (root.income.lines ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
-        onPdfRequested: root.pdfRequested()
-    }
+    head: [
+        SectionHeader {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 48 // so hoch wie in den Ansichten mit Plus
+            title: "Einnahmen"
+            pdfText: (root.income.lines ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
+            onPdfRequested: root.pdfRequested()
+        },
+        // Der Monatsname hat einen festen Platz, damit die Pfeile beim Blättern nicht wandern.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
 
-    // Der Monatsname hat einen festen Platz, damit die Pfeile beim Blättern nicht wandern.
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
+            IconButton {
+                objectName: "previousMonth"
+                symbol: "back"
+                text: "Vorheriger Monat"
+                onClicked: root.monthRequested(root.income.previous)
+            }
 
-        IconButton {
-            objectName: "previousMonth"
-            symbol: "back"
-            text: "Vorheriger Monat"
-            onClicked: root.monthRequested(root.income.previous)
-        }
+            Text {
+                objectName: "monthName"
+                Layout.preferredWidth: 200
+                horizontalAlignment: Text.AlignHCenter
+                text: root.income.monthName ?? ""
+                color: Theme.text
+                font.pixelSize: Theme.fontLarge
+                font.weight: Font.DemiBold
+            }
 
-        Text {
-            objectName: "monthName"
-            Layout.preferredWidth: 200
-            horizontalAlignment: Text.AlignHCenter
-            text: root.income.monthName ?? ""
-            color: Theme.text
-            font.pixelSize: Theme.fontLarge
-            font.weight: Font.DemiBold
-        }
+            IconButton {
+                objectName: "nextMonth"
+                symbol: "forward"
+                text: "Nächster Monat"
+                onClicked: root.monthRequested(root.income.next)
+            }
 
-        IconButton {
-            objectName: "nextMonth"
-            symbol: "forward"
-            text: "Nächster Monat"
-            onClicked: root.monthRequested(root.income.next)
-        }
-
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                text: root.income.summary ?? ""
+                color: Theme.textMuted
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontNormal
+            }
+        },
+        ErrorNote {
+            Layout.fillWidth: true
+            message: root.errorMessage
+        },
         Text {
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            text: root.income.summary ?? ""
-            color: Theme.textMuted
-            elide: Text.ElideRight
+            visible: root.savedPath.length > 0
+            text: "Gespeichert unter: " + root.savedPath
+            textFormat: Text.PlainText
+            color: Theme.text
             font.pixelSize: Theme.fontNormal
+            wrapMode: Text.Wrap
         }
-    }
-
-    ErrorNote {
-        Layout.fillWidth: true
-        message: root.errorMessage
-    }
-
-    Text {
-        Layout.fillWidth: true
-        visible: root.savedPath.length > 0
-        text: "Gespeichert unter: " + root.savedPath
-        textFormat: Text.PlainText
-        color: Theme.text
-        font.pixelSize: Theme.fontNormal
-        wrapMode: Text.Wrap
-    }
+    ]
 
     ErrorNote {
         Layout.fillWidth: true
@@ -202,29 +202,62 @@ ScrollPage {
     }
 
     ColumnLayout {
+        id: table
+
         Layout.fillWidth: true
         visible: (root.income.lines ?? []).length > 0
         spacing: 8
 
-        GridLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 20
-            Layout.rightMargin: 20
-            columns: root.narrow ? 1 : 2
-            columnSpacing: 16
+        // Die Spaltentitel wandern bis an den oberen Rand mit und bleiben dort, damit man auch bei
+        // der letzten Wohnung weiß, welche Zahl was ist.
+        Item {
+            id: titles
 
-            Text {
-                Layout.fillWidth: true
-                text: "Beträge in €"
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontNormal
+            readonly property real above: root.scroller.contentY - table.y - y
+
+            objectName: "columnTitles"
+            Layout.fillWidth: true
+            implicitHeight: titleRow.implicitHeight
+            z: 1
+            transform: Translate {
+                y: root.fixed && !root.narrow ? Math.max(0, titles.above) : 0
             }
 
-            Amounts {
-                Layout.leftMargin: root.amountIndent
-                color: Theme.textMuted
-                values: ({ area: "Fläche", price: "je m²", rent: "Miete", garage: "Garage", ancillary: "Nebenkosten",
-                           total: "Gesamt" })
+            // Verdeckt die Zeilen, die darunter durchlaufen, auch für die Maus.
+            Rectangle {
+                width: parent.width
+                height: parent.height + table.spacing
+                color: Theme.background
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+            }
+
+            GridLayout {
+                id: titleRow
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                columns: root.narrow ? 1 : 2
+                columnSpacing: 16
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Beträge in €"
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontNormal
+                }
+
+                Amounts {
+                    Layout.leftMargin: root.amountIndent
+                    color: Theme.textMuted
+                    values: ({ area: "Fläche", price: "je m²", rent: "Miete", garage: "Garage", ancillary: "Nebenkosten",
+                               total: "Gesamt" })
+                }
             }
         }
 
