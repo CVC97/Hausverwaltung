@@ -62,7 +62,8 @@ FormPage {
         tenant: tenantField.text, start: startField.text, end: endField.text,
         persons: personsField.text, changes: changes,
         payment: payment, paymentChanges: paymentChanges,
-        salutation: salutationBox.currentValue, street: streetField.text, town: townField.text
+        salutation: salutation.value, title: personTitle.enabled ? personTitle.value : "",
+        street: streetField.text, town: townField.text
     })
 
     Component.onCompleted: {
@@ -73,30 +74,66 @@ FormPage {
         tenantField.input.forceActiveFocus()
     }
 
-    ColumnLayout {
+    // Auswahlfeld mit Beschriftung, eine von zwei gleich breiten Spalten.
+    component Choice: ColumnLayout {
+        id: choice
+
+        property string label
+        property string initialValue
+        property alias box: box
+        readonly property string value: box.currentValue ?? ""
+
         Layout.fillWidth: true
         spacing: 8
+        opacity: enabled ? 1 : 0.4
 
         Text {
-            text: "Anrede"
+            text: choice.label
             color: Theme.text
             font.pixelSize: Theme.fontNormal
         }
 
         AppComboBox {
-            id: salutationBox
-            objectName: "salutationBox"
-            Layout.preferredWidth: 230
-            Accessible.name: "Anrede"
-            model: [
+            id: box
+            Layout.fillWidth: true
+            Accessible.name: choice.label
+            Component.onCompleted:
+                currentIndex = Math.max(0, indexOfValue(choice.initialValue))
+            onActivated: form.edited()
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.spacing
+        uniformCellSizes: true
+
+        Choice {
+            id: salutation
+            label: "Anrede"
+            initialValue: form.initial.salutation ?? ""
+            box.objectName: "salutationBox"
+            box.model: [
                 { value: "", text: "Keine" },
                 { value: "Frau", text: "Frau" },
                 { value: "Herr", text: "Herr" },
-                { value: "Familie", text: "Familie" }
+                { value: "Familie", text: "Familie" },
+                { value: "Damen und Herren", text: "Damen und Herren (Firma)" }
             ]
-            Component.onCompleted:
-                currentIndex = Math.max(0, indexOfValue(form.initial.salutation ?? ""))
-            onActivated: form.edited()
+        }
+
+        Choice {
+            id: personTitle
+            label: "Titel"
+            initialValue: form.initial.title ?? ""
+            enabled: salutation.value !== "Damen und Herren" // eine Firma hat keinen
+            box.objectName: "titleBox"
+            box.model: [
+                { value: "", text: "Keiner" },
+                { value: "Dr.", text: "Dr." },
+                { value: "Prof.", text: "Prof." },
+                { value: "Prof. Dr.", text: "Prof. Dr." }
+            ]
         }
     }
 

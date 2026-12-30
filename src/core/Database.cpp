@@ -233,6 +233,10 @@ const QList<QStringList> &migrations()
                            " WHERE n.id = house.id"),
             QStringLiteral("CREATE UNIQUE INDEX house_number ON house(number)"),
         },
+        {
+            // Titel für den Brief („Dr.“, „Prof.“, „Prof. Dr.“ oder leer).
+            QStringLiteral("ALTER TABLE tenancy ADD COLUMN title TEXT NOT NULL DEFAULT ''"),
+        },
     };
     return list;
 }

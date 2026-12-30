@@ -151,7 +151,8 @@ QtObject {
                    + "monatlichen Zahlungen entstehen die Einnahmen und die Vorauszahlungen.",
             actions: ["Mieterhöhung: über das Plus bei „Monatliche Zahlungen“ eintragen und die "
                       + "alten Beträge stehen lassen",
-                      "Andere Personenzahl: ebenso über das Plus, mit dem Datum der Änderung"],
+                      "Andere Personenzahl: ebenso über das Plus, mit dem Datum der Änderung",
+                      "Firma: bei der Anrede „Damen und Herren“ wählen"],
             symbols: [{ symbol: "plus", text: "Änderung ab einem bestimmten Zeitpunkt eintragen" }]
         },
         statementForm: {

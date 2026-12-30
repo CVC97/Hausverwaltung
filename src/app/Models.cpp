@@ -399,6 +399,7 @@ QVariantMap TenancyModel::values(const QString &id) const
             {u"payment"_s, firstPayment},
             {u"paymentChanges"_s, laterPayments},
             {u"salutation"_s, tenancy->salutation},
+            {u"title"_s, tenancy->title},
             {u"street"_s, tenancy->street},
             {u"town"_s, tenancy->town},
             {u"start"_s, Format::date(tenancy->start)},
@@ -412,6 +413,7 @@ QString TenancyModel::save(const QVariantMap &values)
     tenancy.apartmentId = m_apartmentId;
     tenancy.tenant = values.value(u"tenant"_s).toString();
     tenancy.salutation = values.value(u"salutation"_s).toString();
+    tenancy.title = values.value(u"title"_s).toString();
     tenancy.street = values.value(u"street"_s).toString();
     tenancy.town = values.value(u"town"_s).toString();
 

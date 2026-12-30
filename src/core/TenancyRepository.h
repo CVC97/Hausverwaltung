@@ -43,7 +43,8 @@ struct Tenancy
     std::optional<QDate> end; // letzter Miettag; leer, solange das Mietverhältnis läuft
     std::optional<int> persons = {}; // ab dem Einzug
     QList<PersonChange> changes = {}; // spätere Änderungen, die älteste zuerst
-    QString salutation = {}; // „Herr“, „Frau“, „Familie“ oder leer
+    QString salutation = {}; // „Herr“, „Frau“, „Familie“, „Damen und Herren“ (Firma) oder leer
+    QString title = {};      // „Dr.“, „Prof.“, „Prof. Dr.“ oder leer
     QString street = {};     // Postanschrift, leer = Anschrift des Hauses
     QString town = {};       // Postleitzahl und Ort dazu
     QList<Payment> payments = {}; // die älteste zuerst

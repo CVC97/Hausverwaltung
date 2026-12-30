@@ -25,6 +25,35 @@ private slots:
         QTest::newRow("familie") << u"Familie"_s << u"Muster"_s << u"Sehr geehrte Familie Muster,"_s;
         QTest::newRow("zwei") << u"Familie"_s << u"Eva und Max Muster"_s << neutral;
         QTest::newRow("keine") << QString() << u"Max Muster"_s << neutral;
+        QTest::newRow("firma") << u"Damen und Herren"_s << u"Muster GmbH"_s << neutral;
+    }
+
+    void title_data()
+    {
+        QTest::addColumn<QString>("salutation");
+        QTest::addColumn<QString>("title");
+        QTest::addColumn<QString>("expected");
+        const QString dr = u"Dr."_s;
+        QTest::newRow("herr dr") << u"Herr"_s << dr << u"Sehr geehrter Herr Dr. Muster,"_s;
+        QTest::newRow("frau dr") << u"Frau"_s << dr << u"Sehr geehrte Frau Dr. Muster,"_s;
+        QTest::newRow("prof") << u"Herr"_s << u"Prof."_s
+                              << u"Sehr geehrter Herr Professor Muster,"_s;
+        QTest::newRow("prof dr") << u"Frau"_s << u"Prof. Dr."_s
+                                 << u"Sehr geehrte Frau Professorin Muster,"_s;
+        QTest::newRow("keine") << QString() << dr << u"Sehr geehrte Damen und Herren,"_s;
+    }
+
+    void title()
+    {
+        QFETCH(const QString, salutation);
+        QFETCH(const QString, title);
+        Letter letter = example(1);
+        letter.share.tenancy.salutation = salutation;
+        letter.share.tenancy.title = title;
+        letter.share.tenancy.tenant = u"Eva Muster"_s;
+        QTEST(letter.greeting(), "expected");
+        letter.share.tenancy.tenant = u"Dr. Eva Muster"_s; // Titel schon im Namen
+        QTEST(letter.greeting(), "expected");
     }
 
     void greeting()

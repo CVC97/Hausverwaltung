@@ -59,7 +59,7 @@ std::optional<QList<Tenancy>> TenancyRepository::select(const QString &condition
 {
     QSqlQuery query(m_database.connection());
     query.prepare(QStringLiteral("SELECT id, tenant, start_date, end_date, apartment_id, persons,"
-                                 " salutation, street, town"
+                                 " salutation, street, town, title"
                                  " FROM tenancy WHERE %1 ORDER BY start_date DESC").arg(condition));
     query.addBindValue(value);
     if (!query.exec()) {
@@ -80,6 +80,7 @@ std::optional<QList<Tenancy>> TenancyRepository::select(const QString &condition
         tenancy.salutation = query.value(6).toString();
         tenancy.street = query.value(7).toString();
         tenancy.town = query.value(8).toString();
+        tenancy.title = query.value(9).toString();
         tenancies.append(tenancy);
     }
 
@@ -165,9 +166,10 @@ bool TenancyRepository::write(const Tenancy &tenancy, const QString &id, bool is
     QSqlQuery query(m_database.connection());
     query.prepare(isNew
         ? QStringLiteral("INSERT INTO tenancy (tenant, start_date, end_date, persons, salutation,"
-                         " street, town, apartment_id, id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                         " street, town, title, apartment_id, id)"
+                         " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         : QStringLiteral("UPDATE tenancy SET tenant = ?, start_date = ?, end_date = ?, persons = ?,"
-                         " salutation = ?, street = ?, town = ?"
+                         " salutation = ?, street = ?, town = ?, title = ?"
                          " WHERE apartment_id = ? AND id = ?"));
     query.addBindValue(Format::cleaned(tenancy.tenant));
     query.addBindValue(tenancy.start.toString(Qt::ISODate));
@@ -176,6 +178,7 @@ bool TenancyRepository::write(const Tenancy &tenancy, const QString &id, bool is
     query.addBindValue(Format::cleaned(tenancy.salutation));
     query.addBindValue(Format::cleaned(tenancy.street));
     query.addBindValue(Format::cleaned(tenancy.town));
+    query.addBindValue(Format::cleaned(tenancy.title));
     query.addBindValue(tenancy.apartmentId);
     query.addBindValue(id);
     if (!query.exec()) {

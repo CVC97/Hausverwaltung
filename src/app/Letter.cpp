@@ -47,6 +47,26 @@ QString surname(const QString &name)
     return words.constLast();
 }
 
+const QString company = u"Damen und Herren"_s; // Anrede für Firmen
+
+// Anrede und Name über der Anschrift. Bei einer Firma steht dort nur ihr Name.
+QStringList addressee(const Tenancy &tenancy)
+{
+    if (tenancy.salutation == company)
+        return {tenancy.tenant};
+    // Wer den Titel schon zum Namen geschrieben hat, bekommt ihn nicht doppelt.
+    const bool written = tenancy.title.isEmpty() || tenancy.tenant.startsWith(tenancy.title);
+    return {tenancy.salutation, written ? tenancy.tenant : tenancy.title + u' ' + tenancy.tenant};
+}
+
+// Titel in der persönlichen Anrede: nur der höchste, „Professor“ ausgeschrieben.
+QString spokenTitle(const Tenancy &tenancy)
+{
+    if (tenancy.title.startsWith(u"Prof."_s))
+        return tenancy.salutation == u"Frau"_s ? u"Professorin "_s : u"Professor "_s;
+    return tenancy.title.isEmpty() ? QString() : tenancy.title + u' ';
+}
+
 // Spalten der Tabelle in Millimetern.
 struct Column
 {
@@ -212,8 +232,9 @@ void drawOpening(Page &page, const Letter &letter)
     page.text(leftEdge, width, u"%1, den %2"_s.arg(landlord.city, Format::date(letter.date)),
               Qt::AlignRight);
     for (const QString &line : withoutEmpty(
-             {tenancy.salutation, tenancy.tenant, ownAddress ? tenancy.street : house.street,
-              ownAddress ? tenancy.town : town(house.postalCode, house.city)})) {
+             addressee(tenancy)
+             << (ownAddress ? tenancy.street : house.street)
+             << (ownAddress ? tenancy.town : town(house.postalCode, house.city)))) {
         page.text(leftEdge, 85, line);
         page.y += page.height(85, line) + 0.3;
     }
@@ -540,10 +561,10 @@ QString Letter::greeting() const
 {
     const QString salutation = share.tenancy.salutation;
     const QString name = surname(share.tenancy.tenant);
-    if (salutation.isEmpty() || name.isEmpty())
+    if (salutation.isEmpty() || salutation == company || name.isEmpty())
         return u"Sehr geehrte Damen und Herren,"_s;
     return u"Sehr %1 %2 %3,"_s.arg(salutation == u"Herr"_s ? u"geehrter"_s : u"geehrte"_s,
-                                   salutation, name);
+                                   salutation, spokenTitle(share.tenancy) + name);
 }
 
 QString Letter::fileName() const

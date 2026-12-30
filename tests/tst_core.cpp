@@ -219,6 +219,7 @@ private slots:
                   u"INSERT INTO apartment (id, house_id, name) VALUES ('a', '%1', 'Wohnung 2'),"
                   u" ('b', '%1', '2. OG'), ('c', '%1', '1. OG rechts'), ('d', '%1', '1. OG links'),"
                   u" ('e', '%1', 'EG'), ('f', '%1', 'EG')"_s.arg(house),
+                  u"ALTER TABLE tenancy DROP COLUMN title"_s,
                   u"PRAGMA user_version = 10"_s})
                 QVERIFY2(query.exec(statement), qPrintable(statement));
         }
@@ -418,12 +419,18 @@ private slots:
         TenancyRepository repository(*m_db);
         Tenancy tenancy{{}, apartment, u"A"_s, {2020, 1, 1}, {}};
         tenancy.salutation = u"Frau"_s;
+        tenancy.title = u"Prof. Dr."_s;
         tenancy.street = u"Neuer Weg 2"_s;
         QVERIFY(!repository.save(tenancy)); // ohne Ort
         tenancy.town = u"54321 Neustadt"_s;
         QVERIFY2(repository.save(tenancy), qPrintable(repository.errorString()));
         const Tenancy stored = repository.ofApartment(apartment)->at(0);
         QCOMPARE(stored.salutation, u"Frau"_s);
+        QCOMPARE(stored.title, u"Prof. Dr."_s);
+        Tenancy changed = stored;
+        changed.title = u"Dr."_s;
+        QVERIFY2(repository.save(changed), qPrintable(repository.errorString()));
+        QCOMPARE(repository.ofApartment(apartment)->at(0).title, u"Dr."_s);
         QCOMPARE(stored.street, u"Neuer Weg 2"_s);
         QCOMPARE(stored.town, u"54321 Neustadt"_s);
     }
@@ -980,6 +987,7 @@ private slots:
                                    u"ALTER TABLE cost DROP COLUMN is_water"_s,
                                    u"ALTER TABLE statement ADD COLUMN water_milli INTEGER"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN salutation"_s,
+                                   u"ALTER TABLE tenancy DROP COLUMN title"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN street"_s,
                                    u"ALTER TABLE tenancy DROP COLUMN town"_s,
                                    u"PRAGMA user_version = 3"_s};
