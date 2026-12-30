@@ -1,0 +1,46 @@
+name: Veröffentlichen
+
+# Ein Tag wie v1.0.0 veröffentlicht den Installer, den „Windows-Installer“ für denselben Commit
+# schon gebaut und getestet hat. So bekommt der Auftraggeber genau die Datei, die vorher
+# ausprobiert wurde. Ab dann findet das Programm sie über „Nach Updates suchen“.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag prüfen
+        run: |
+          version=$(sed -nE 's/^project\(.* VERSION ([^ )]+).*/\1/p' CMakeLists.txt)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $version in CMakeLists.txt"
+            exit 1
+          fi
+
+      - name: Geprüften Installer holen
+        run: |
+          run=$(gh run list --workflow windows.yml --commit "$(git rev-parse HEAD)" \
+                --status success --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::Für diesen Commit gibt es noch keinen erfolgreichen Lauf von „Windows-Installer“. Danach hier „Re-run all jobs“ wählen."
+            exit 1
+          fi
+          gh run download "$run" --name Installer --dir installer
+
+      - name: Release anlegen
+        run: |
+          gh release create "$GITHUB_REF_NAME" installer/*.exe --verify-tag --latest \
+            --title "Hausverwaltung ${GITHUB_REF_NAME#v}" \
+            --notes "Zum Installieren die Datei mit der Endung .exe herunterladen und öffnen. Vorhandene Daten bleiben erhalten."
