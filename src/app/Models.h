@@ -50,11 +50,17 @@ class HouseModel : public NumberedModel
     Q_OBJECT
     // Kurzer Überblick über alle Häuser, leer solange es keins gibt.
     Q_PROPERTY(QString summary READ summary NOTIFY summaryChanged)
+    // Siehe Income::yearly, für alle Häuser zusammen; in den Zeilen steht der Betrag je Haus.
+    // Leer, solange es keine Wohnung gibt.
+    Q_PROPERTY(QString yearlyIncome READ yearlyIncome NOTIFY summaryChanged)
+    Q_PROPERTY(bool yearlyComplete READ yearlyComplete NOTIFY summaryChanged)
 
 public:
     explicit HouseModel(Database &database, QObject *parent = nullptr);
 
     QString summary() const { return m_summary; }
+    QString yearlyIncome() const { return m_yearlyIncome; }
+    bool yearlyComplete() const { return m_yearlyComplete; }
 
     Q_INVOKABLE bool load();
     Q_INVOKABLE QVariantMap values(const QString &id) const;
@@ -71,8 +77,11 @@ private:
 
     HouseRepository m_repository;
     ApartmentRepository m_apartments;
+    TenancyRepository m_tenancies;
     QList<House> m_houses;
     QString m_summary;
+    QString m_yearlyIncome;
+    bool m_yearlyComplete = true;
 };
 
 class ApartmentModel : public NumberedModel

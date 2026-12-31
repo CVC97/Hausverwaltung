@@ -107,6 +107,7 @@ ListView {
         required property string subtitle
         required property string detail
         required property string number
+        required property string amount
 
         readonly property bool openable: itemId.length > 0
         readonly property bool lifted: root.draggedRow === row
@@ -170,7 +171,7 @@ ListView {
 
         Column {
             anchors.left: numberText.right
-            anchors.right: detailText.left
+            anchors.right: details.left
             anchors.leftMargin: numberText.visible ? root.numberGap : 0
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
@@ -197,14 +198,28 @@ ListView {
             }
         }
 
-        Text {
-            id: detailText
+        Column {
+            id: details
             anchors.right: arrow.left
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
-            text: row.detail
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontNormal
+            spacing: 4
+
+            Text {
+                anchors.right: parent.right
+                visible: text.length > 0
+                text: row.amount
+                color: Theme.text
+                font.pixelSize: Theme.fontNormal
+                font.weight: Font.DemiBold
+            }
+
+            Text {
+                anchors.right: parent.right
+                text: row.detail
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontNormal
+            }
         }
 
         Icon {

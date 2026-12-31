@@ -4,7 +4,7 @@
 #include <QList>
 
 // Gemeinsame Grundlage aller Listen der Oberfläche: Jede Zeile hat Titel, Untertitel
-// und einen kurzen Zusatz am rechten Rand, Wohnungen auch eine Nummer.
+// und einen kurzen Zusatz am rechten Rand, Wohnungen auch eine Nummer, Häuser einen Betrag.
 class ListModel : public QAbstractListModel
 {
     Q_OBJECT
@@ -12,7 +12,14 @@ class ListModel : public QAbstractListModel
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
 
 public:
-    enum Role { ItemIdRole = Qt::UserRole + 1, TitleRole, SubtitleRole, DetailRole, NumberRole };
+    enum Role {
+        ItemIdRole = Qt::UserRole + 1,
+        TitleRole,
+        SubtitleRole,
+        DetailRole,
+        NumberRole,
+        AmountRole
+    };
 
     struct Row
     {
@@ -21,6 +28,7 @@ public:
         QString subtitle;
         QString detail;
         QString number = {}; // steht vor dem Titel, meist leer
+        QString amount = {}; // steht über dem Zusatz, meist leer
     };
 
     using QAbstractListModel::QAbstractListModel;

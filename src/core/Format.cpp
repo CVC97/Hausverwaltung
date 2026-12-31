@@ -85,6 +85,11 @@ QString Format::money(qint64 cents)
                                                                 QLatin1Char('0'));
 }
 
+QString Format::shortMoney(qint64 cents)
+{
+    return cents % 100 == 0 ? number(cents / 100) : money(cents);
+}
+
 std::optional<qint64> Format::parseVolume(const QString &text)
 {
     static const QRegularExpression pattern(

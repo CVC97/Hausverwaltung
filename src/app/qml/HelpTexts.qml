@@ -12,7 +12,9 @@ QtObject {
         houses: {
             title: "Alle Häuser",
             about: "Die Übersicht über Ihre Häuser. In der linken Leiste stehen sie ebenfalls, "
-                   + "dort lassen sich auch die Wohnungen aufklappen.",
+                   + "dort lassen sich auch die Wohnungen aufklappen. Die Jahreseinnahmen, "
+                   + "oben und bei jedem Haus, sind Miete und Garage aller heutigen Mieter, auf zwölf "
+                   + "Monate gerechnet.",
             actions: ["Haus anklicken: Wohnungen, Einnahmen, Wasserstände und Abrechnungen",
                       "Links an der Nummer ziehen: Reihenfolge ändern",
                       "Rechtsklick auf ein Haus: alle Möglichkeiten"],

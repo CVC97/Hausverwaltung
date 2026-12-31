@@ -369,6 +369,9 @@ private slots:
         for (const qint64 cents : {0LL, 5LL, 123456LL, 100000000LL})
             QCOMPARE(Format::parseMoney(Format::money(cents)), std::optional(cents));
         QCOMPARE(Format::money(640275), u"6.402,75"_s);
+        QCOMPARE(Format::shortMoney(27000000), u"270.000"_s);
+        QCOMPARE(Format::shortMoney(27000050), u"270.000,50"_s);
+        QCOMPARE(Format::shortMoney(0), u"0"_s);
     }
 
     void parseVolume()
@@ -1100,6 +1103,28 @@ private slots:
         QCOMPARE(result.problems, QStringList({u"Monatsbeträge fehlen: B"_s,
                                                u"In anderen Monaten von 2026 fehlen Beträge: C"_s}));
         QCOMPARE(Income::evaluate({2019, 2, 1}, apartments, {a, b, c}).yearSum.totalCents(), 0);
+    }
+
+    void yearlyIncomeCountsTodaysTenants()
+    {
+        Tenancy a{u"a"_s, u"1"_s, u"A"_s, {2020, 1, 1}, {}};
+        a.payments = {{{}, 61000, 3500, 18500, 8000}, {{2026, 9, 1}, 64000, 3500, 18500, 8000}};
+        Tenancy b{u"b"_s, u"2"_s, u"B"_s, {2020, 1, 1}, QDate(2026, 5, 14)};
+        b.payments = {{{}, 43000, {}, 14500, {}}};
+        Tenancy c{u"c"_s, u"2"_s, u"C"_s, {2026, 5, 15}, {}};
+        c.payments = {{{}, 46500, {}, {}, {}}};
+        const auto yearly = [&](const QDate &day) { return Income::yearly(day, {c, b, a}); };
+
+        // Mitten im Monat gewechselt: Es zählt nur, wer an dem Tag dort wohnt.
+        QCOMPARE(yearly({2026, 5, 14}).cents, 12 * (61000 + 3500 + 43000));
+        QCOMPARE(yearly({2026, 5, 15}).cents, 12 * (61000 + 3500 + 46500));
+        QCOMPARE(yearly({2026, 9, 1}).cents, 12 * (64000 + 3500 + 46500)); // Mieterhöhung
+        QCOMPARE(yearly({2019, 1, 1}).cents, 0);
+        // Fehlende Nebenkosten stören nicht, eine fehlende Miete nur, solange der Mieter da ist.
+        QVERIFY(yearly({2026, 5, 15}).complete);
+        b.payments.clear();
+        QVERIFY(!yearly({2026, 5, 14}).complete);
+        QVERIFY(yearly({2026, 5, 15}).complete);
     }
 
     void personChangesAreStoredAndChecked()

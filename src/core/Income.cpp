@@ -63,6 +63,19 @@ void Income::Sum::add(const Payment &payment)
     ancillaryCents += payment.ancillaryCents.value_or(0);
 }
 
+Income::Yearly Income::yearly(const QDate &day, const QList<Tenancy> &tenancies)
+{
+    Yearly result;
+    for (const Tenancy &tenancy : tenancies) {
+        if (tenancy.start > day || (tenancy.end && *tenancy.end < day))
+            continue;
+        const Payment payment = paymentIn(tenancy, day);
+        result.cents += 12 * (payment.rentCents.value_or(0) + payment.garageCents.value_or(0));
+        result.complete = result.complete && payment.rentCents;
+    }
+    return result;
+}
+
 Income::Result Income::evaluate(const QDate &day, const QList<Apartment> &apartments,
                                 const QList<Tenancy> &tenancies)
 {

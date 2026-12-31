@@ -27,6 +27,7 @@ QString area(int centi); // „72,50“
 // „1.234,56“, „1234.5“ oder „1234 €“ ergibt Cent.
 std::optional<qint64> parseMoney(const QString &text);
 QString money(qint64 cents); // „1.234,56“
+QString shortMoney(qint64 cents); // volle Euro ohne Cent: „1.234“, sonst wie money
 
 // „8,5“ oder „412 m³“ ergibt Tausendstel-Kubikmeter. Ein Punkt wird abgelehnt, weil „1.234“
 // sowohl 1234 als auch 1,234 heißen könnte.

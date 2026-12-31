@@ -12,6 +12,8 @@ Item {
     property alias subtitle: header.subtitle
     property alias parentTitle: header.parentTitle
     property alias editable: header.editable
+    property alias amount: header.amount
+    property alias amountText: header.amountText
     property alias listTitle: content.listTitle
     property alias emptyText: content.emptyText
     property alias newText: content.newText

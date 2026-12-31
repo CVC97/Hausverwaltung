@@ -2,6 +2,7 @@
 
 #include "Billing.h"
 #include "Format.h"
+#include "Income.h"
 
 #include <algorithm>
 
@@ -75,6 +76,11 @@ std::optional<int> parsePersons(const QString &text)
     return ok && persons >= 0 && persons <= 99 ? std::optional(persons) : std::nullopt;
 }
 
+QString incomeText(const Income::Yearly &income)
+{
+    return Format::shortMoney(income.cents) + u" €"_s;
+}
+
 } // namespace
 
 // --- Nummern und Reihenfolge ---
@@ -145,6 +151,7 @@ HouseModel::HouseModel(Database &database, QObject *parent)
     : NumberedModel(parent)
     , m_repository(database)
     , m_apartments(database)
+    , m_tenancies(database)
 {
 }
 
@@ -155,7 +162,8 @@ bool HouseModel::load()
         setError(m_repository.errorString());
         return false;
     }
-    const auto vacant = m_apartments.vacantCount(QDate::currentDate());
+    const QDate today = QDate::currentDate();
+    const auto vacant = m_apartments.vacantCount(today);
     if (!vacant) {
         setError(m_apartments.errorString());
         return false;
@@ -163,9 +171,23 @@ bool HouseModel::load()
     m_houses = *houses;
     QList<Row> rows;
     int apartmentCount = 0;
+    Income::Yearly income;
     for (const House &house : std::as_const(m_houses)) {
-        rows.append({house.id, house.name, address(house),
-                     apartmentCountText(house.apartmentCount), QString::number(house.number)});
+        const auto tenancies = m_tenancies.ofHouse(house.id);
+        if (!tenancies) {
+            setError(m_tenancies.errorString());
+            return false;
+        }
+        const Income::Yearly here = Income::yearly(today, *tenancies);
+        income.cents += here.cents;
+        income.complete = income.complete && here.complete;
+        Row row{house.id, house.name, address(house), apartmentCountText(house.apartmentCount),
+                QString::number(house.number)};
+        if (house.apartmentCount > 0)
+            row.amount = incomeText(here);
+        if (!here.complete)
+            row.detail += u"  ·  unvollständig"_s;
+        rows.append(row);
         apartmentCount += house.apartmentCount;
     }
     setNumberedRows(rows);
@@ -173,10 +195,11 @@ bool HouseModel::load()
     QStringList summary;
     if (!m_houses.isEmpty())
         summary << (count() == 1 ? u"1 Haus"_s : u"%1 Häuser"_s.arg(count()))
-                << apartmentCountText(apartmentCount);
-    if (*vacant > 0)
-        summary << u"%1 nicht vermietet"_s.arg(*vacant);
+                << apartmentCountText(apartmentCount)
+                       + (*vacant > 0 ? u" (%1 unvermietet)"_s.arg(*vacant) : QString());
     m_summary = summary.join(u"  ·  "_s);
+    m_yearlyIncome = apartmentCount > 0 ? incomeText(income) : QString();
+    m_yearlyComplete = income.complete;
     emit summaryChanged();
     setError({});
     return true;

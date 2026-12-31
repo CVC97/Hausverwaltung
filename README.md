@@ -30,7 +30,7 @@ GitHub Actions baut ihn bei jedem Push. Danach prüft derselbe Lauf, ob ein Upda
 
 ## Neue Version veröffentlichen
 
-1. Versionsnummer in `CMakeLists.txt` erhöhen, in `CHANGELOG.md` kurz aufschreiben, was für den Auftraggeber neu ist (höchstens sechs Punkte, je eine Zeile), committen und pushen. Ohne diese Punkte schlagen die Tests fehl.
+1. Versionsnummer in `CMakeLists.txt` erhöhen, committen und pushen. Vorher in `CHANGELOG.md` kurz aufschreiben, was für den Auftraggeber neu ist (höchstens zehn Punkte, je eine Zeile). Steigt X oder Y in `X.Y.Z`, bekommt die Version einen neuen Eintrag. Steigt nur Z, den obersten Eintrag umbenennen (aus `1.2.0` wird `1.2.1`) und Neues oben ergänzen. Fehlt der Eintrag zur Version, schlagen die Tests fehl.
 2. Den Installer aus diesem Lauf unter Windows ausprobieren.
 3. Tag mit derselben Nummer pushen: `git tag v1.0.0 && git push origin v1.0.0`
 

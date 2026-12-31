@@ -1,6 +1,6 @@
 import QtQuick
 
-// Kopf jeder Ebene: Pfeil nach oben, Symbol, Name und rechts Bearbeiten und Löschen.
+// Kopf jeder Ebene: Pfeil nach oben, Symbol, Name und rechts Bearbeiten und Löschen oder ein Betrag.
 Rectangle {
     id: root
 
@@ -9,12 +9,17 @@ Rectangle {
     property string subtitle
     property string parentTitle // Name der Ebene darüber, leer auf der obersten
     property bool editable: true // Bearbeiten und Löschen
+    property string amount // nur ohne editable
+    property string amountText // was der Betrag bedeutet
+
+    // Auf schmalen Fenstern steht der Betrag unter dem Namen statt rechts.
+    readonly property bool narrow: width < 660
 
     signal upRequested()
     signal editRequested()
     signal removeRequested()
 
-    implicitHeight: 108
+    implicitHeight: Math.max(108, names.implicitHeight + 32)
     color: Theme.surface
 
     // Gegenstück zum Klick auf eine Zeile: führt eine Ebene nach oben.
@@ -46,9 +51,11 @@ Rectangle {
     }
 
     Column {
+        id: names
         anchors.left: icon.right
         anchors.leftMargin: 24
-        anchors.right: actions.left
+        anchors.right: amountColumn.visible ? amountColumn.left
+                     : actions.visible ? actions.left : parent.right
         anchors.rightMargin: 24
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
@@ -70,6 +77,41 @@ Rectangle {
             textFormat: Text.PlainText
             color: Theme.textMuted
             elide: Text.ElideRight
+            font.pixelSize: Theme.fontNormal
+        }
+
+        Text {
+            width: parent.width
+            visible: root.narrow && root.amount.length > 0
+            text: root.amount + "  " + root.amountText
+            color: Theme.text
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontNormal
+            font.weight: Font.DemiBold
+        }
+    }
+
+    Column {
+        id: amountColumn
+        objectName: "headerAmount"
+        visible: !root.narrow && root.amount.length > 0
+        anchors.right: parent.right
+        anchors.rightMargin: 24
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
+
+        Text {
+            anchors.right: parent.right
+            text: root.amount
+            color: Theme.text
+            font.pixelSize: Theme.fontLarge
+            font.weight: Font.DemiBold
+        }
+
+        Text {
+            anchors.right: parent.right
+            text: root.amountText
+            color: Theme.textMuted
             font.pixelSize: Theme.fontNormal
         }
     }

@@ -30,7 +30,7 @@ private slots:
         const qsizetype count = UpdateModel::changesIn(QString::fromUtf8(file.readAll()),
                                                        QStringLiteral(APP_VERSION)).size();
         QVERIFY2(count > 0, "In CHANGELOG.md steht nichts zu Version " APP_VERSION);
-        QVERIFY2(count <= 6, "Bitte kurz halten: höchstens sechs Punkte je Version");
+        QVERIFY2(count <= 10, "Bitte kurz halten: höchstens zehn Punkte je Version");
     }
 
     void comparesVersions_data()

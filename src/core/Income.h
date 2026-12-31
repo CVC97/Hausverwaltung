@@ -50,6 +50,16 @@ struct Result
     QStringList problems;
 };
 
+// Miete und Garage der Mieter, die an dem Tag dort wohnen, auf zwölf Monate hochgerechnet. Anders
+// als yearSum zählen weder Leerstand noch Änderungen in anderen Monaten.
+struct Yearly
+{
+    qint64 cents = 0;
+    bool complete = true; // sonst fehlt bei einem Mieter die Miete
+};
+
+Yearly yearly(const QDate &day, const QList<Tenancy> &tenancies);
+
 Result evaluate(const QDate &day, const QList<Apartment> &apartments,
                 const QList<Tenancy> &tenancies);
 

@@ -633,6 +633,8 @@ Window {
             symbol: "houses"
             title: "Alle Häuser"
             subtitle: window.houses.summary
+            amount: window.houses.yearlyIncome
+            amountText: "Jahreseinnahmen" + (window.houses.yearlyComplete ? "" : " (unvollständig)")
             editable: false
             listTitle: "Häuser"
             newText: "Haus anlegen"

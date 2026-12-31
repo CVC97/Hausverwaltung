@@ -21,6 +21,8 @@ QVariant ListModel::data(const QModelIndex &index, int role) const
         return row.detail;
     case NumberRole:
         return row.number;
+    case AmountRole:
+        return row.amount;
     }
     return {};
 }
@@ -31,7 +33,8 @@ QHash<int, QByteArray> ListModel::roleNames() const
             {TitleRole, "title"},
             {SubtitleRole, "subtitle"},
             {DetailRole, "detail"},
-            {NumberRole, "number"}};
+            {NumberRole, "number"},
+            {AmountRole, "amount"}};
 }
 
 void ListModel::setRows(const QList<Row> &rows)
