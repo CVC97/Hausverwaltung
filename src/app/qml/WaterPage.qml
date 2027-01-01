@@ -61,6 +61,10 @@ Item {
                     pdfText: (root.sheet.shares ?? []).length > 0 ? "PDF zum Drucken erstellen" : ""
                     onPdfRequested: root.pdfRequested()
                 },
+                CheckLine {
+                    visible: (root.sheet.check?.sum ?? "").length > 0
+                    check: root.sheet.check
+                },
                 ErrorNote {
                     Layout.fillWidth: true
                     message: root.errorMessage
@@ -134,7 +138,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: card.modelData.apartment
+                                    text: card.modelData.tenant
                                     textFormat: Text.PlainText
                                     color: Theme.text
                                     elide: Text.ElideRight
@@ -144,7 +148,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: card.modelData.tenant
+                                    text: card.modelData.place
                                     textFormat: Text.PlainText
                                     color: Theme.textMuted
                                     elide: Text.ElideRight

@@ -24,6 +24,15 @@ FormPage {
     }
     property int revision: 0
 
+    readonly property string mainId: model.mainId()
+    // Vergleich mit der Hauptwasseruhr, zählt beim Tippen mit.
+    readonly property var mainCheck: {
+        revision
+        return model.mainCheck(collect())
+    }
+    readonly property bool showsMainCheck: (mainCheck.sum ?? "").length > 0
+    property real numberWidth: 0 // Breite der längsten Wohnungsnummer
+
     function entry(meterId: string, tenancyId: string): var {
         return readings[meterId]?.[tenancyId] ?? ({})
     }
@@ -38,8 +47,10 @@ FormPage {
 
     function allMeters(): var {
         const all = []
-        for (let i = 0; i < apartmentRows.count; ++i)
-            all.push(...(apartmentRows.itemAt(i) as ApartmentRow).meters)
+        for (const rows of [mainRows, apartmentRows]) {
+            for (let i = 0; i < rows.count; ++i)
+                all.push(...((rows.itemAt(i) as ApartmentRow)?.meters ?? []))
+        }
         return all.map(meter => Object.assign({}, meter, { readings: readings[meter.id] ?? {} }))
     }
 
@@ -62,6 +73,7 @@ FormPage {
 
     component ApartmentRow: ColumnLayout {
         property var meters: []
+        signal meterRequested()
     }
 
     component TenantBlock: ColumnLayout {
@@ -107,18 +119,20 @@ FormPage {
         wrapMode: Text.WordWrap
     }
 
-    Repeater {
-        id: apartmentRows
-
-        model: form.model.apartments()
+    // Die Zähler einer Wohnung. Die Hauptwasseruhr ist genauso aufgebaut, nur ohne Kopf, weil
+    // dort schon die Überschrift des Abschnitts steht.
+    Component {
+        id: meterGroup
 
         ApartmentRow {
             id: apartmentRow
 
             required property int index
             required property var modelData
+            readonly property bool isMain: modelData.id === form.mainId
             readonly property var tenants:
                 form.tenants.filter(tenant => tenant.apartmentId === modelData.id)
+            readonly property string key: isMain ? "Main" : index
 
             Layout.fillWidth: true
             spacing: Theme.fieldSpacing
@@ -129,21 +143,12 @@ FormPage {
                     .map(meter => ({ id: meter.id, apartmentId: meter.apartmentId,
                                      name: meter.name, number: meter.number }))
 
-            FormSection {
-                objectName: "apartment" + apartmentRow.index
-                title: apartmentRow.modelData.name
-                number: apartmentRow.modelData.number
-                hint: apartmentRow.meters.length === 0
-                      ? "Für diese Wohnung ist kein Zähler eingetragen." : ""
-                actionText: "Zähler für „" + apartmentRow.modelData.name + "“ hinzufügen"
-                onActionRequested: {
-                    apartmentRow.meters = apartmentRow.meters.concat([
-                        { id: form.model.newMeterId(), apartmentId: apartmentRow.modelData.id,
-                          name: "", number: "" }])
-                    form.edited()
-                    const first = blocks.itemAt(0) as TenantBlock
-                    first?.lastNameInput?.forceActiveFocus()
-                }
+            onMeterRequested: {
+                meters = meters.concat([{ id: form.model.newMeterId(), apartmentId: modelData.id,
+                                          name: "", number: "" }])
+                form.edited()
+                const first = blocks.itemAt(0) as TenantBlock
+                first?.lastNameInput?.forceActiveFocus()
             }
 
             Repeater {
@@ -153,8 +158,8 @@ FormPage {
                 model: apartmentRow.tenants.length > 0
                        ? apartmentRow.tenants
                        : [{ id: "", startLabel: "", endLabel: "",
-                            text: (form.vacantTexts[apartmentRow.modelData.id] ?? "LEERSTAND")
-                                  + ", ganzes Jahr" }]
+                            tenant: form.vacantTexts[apartmentRow.modelData.id] ?? "LEERSTAND",
+                            place: apartmentRow.modelData.name + ", ganzes Jahr" }]
 
                 TenantBlock {
                     id: block
@@ -164,19 +169,38 @@ FormPage {
                     readonly property bool rented: modelData.id.length > 0
 
                     Layout.fillWidth: true
-                    Layout.topMargin: index > 0 ? 12 : 0
-                    visible: apartmentRow.meters.length > 0
+                    visible: index === 0 || apartmentRow.meters.length > 0
                     spacing: 12
                     lastNameInput: (meterRows.itemAt(meterRows.count - 1) as MeterRow)?.nameInput ?? null
 
+                    TenantHead {
+                        Layout.bottomMargin: 12
+                        visible: !apartmentRow.isMain
+                        separated: block.index === 0
+                        number: apartmentRow.modelData.number
+                        name: block.modelData.tenant
+                        place: block.modelData.place
+                        numberWidth: form.numberWidth
+                        onNumberImplicitWidthChanged:
+                            form.numberWidth = Math.max(form.numberWidth, numberImplicitWidth)
+
+                        // Zähler gehören zur Wohnung, deshalb nur einmal.
+                        IconButton {
+                            objectName: "meterAdd" + apartmentRow.key
+                            visible: block.index === 0
+                            symbol: "plus"
+                            text: "Zähler für „" + apartmentRow.modelData.name + "“ hinzufügen"
+                            onClicked: apartmentRow.meterRequested()
+                        }
+                    }
+
                     Text {
                         Layout.fillWidth: true
-                        text: block.modelData.text
-                        textFormat: Text.PlainText
-                        color: Theme.text
-                        wrapMode: Text.Wrap
+                        visible: !apartmentRow.isMain && apartmentRow.meters.length === 0
+                        text: "Für diese Wohnung ist kein Zähler eingetragen."
+                        color: Theme.textMuted
                         font.pixelSize: Theme.fontNormal
-                        font.weight: Font.DemiBold
+                        wrapMode: Text.WordWrap
                     }
 
                     Repeater {
@@ -190,7 +214,7 @@ FormPage {
                             required property int index
                             required property var modelData
                             readonly property string suffix:
-                                apartmentRow.index + "_" + block.index + "_" + index
+                                apartmentRow.key + "_" + block.index + "_" + index
                             readonly property bool labelled: index === 0
                             // Was gilt, wenn kein alter Stand eingetragen ist: der des Vormieters,
                             // beim ersten Mieter der des Vorjahres.
@@ -362,5 +386,44 @@ FormPage {
                 }
             }
         }
+    }
+
+    FormSection {
+        title: "Hauptwasseruhr"
+        hint: "Zählt das Wasser für das ganze Haus. Unter „Stände je Mieter“ steht, wie viel davon "
+              + "die Mieter zusammen verbraucht haben. Ein Rest ist normal, und die Abrechnung "
+              + "ändert sich dadurch nicht."
+        actionText: "Hauptwasseruhr hinzufügen"
+        onActionRequested: (mainRows.itemAt(0) as ApartmentRow)?.meterRequested()
+    }
+
+    Repeater {
+        id: mainRows
+
+        model: [{ id: form.mainId, name: "", number: "" }]
+        delegate: meterGroup
+    }
+
+    FormSection {
+        title: "Stände je Mieter"
+        hint: apartmentRows.count === 0 ? "In diesem Haus ist noch keine Wohnung angelegt." : ""
+        pinnedItems: CheckLine {
+            visible: form.showsMainCheck && form.pinsSections
+            check: form.mainCheck
+        }
+    }
+
+    Repeater {
+        id: apartmentRows
+
+        model: form.model.apartments()
+        delegate: meterGroup
+    }
+
+    // In niedrigen Fenstern bleibt oben nichts stehen, dann steht der Vergleich am Ende.
+    CheckLine {
+        atEnd: true
+        visible: form.showsMainCheck && !form.pinsSections
+        check: form.mainCheck
     }
 }

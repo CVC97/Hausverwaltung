@@ -24,6 +24,11 @@ struct WaterTable
     // Dateiname, der auf jedem System erlaubt ist.
     QString fileName() const;
 
+    // Vergleich mit der Hauptwasseruhr, auch für die Oberfläche: „Wasser zugeordnet: 320 von
+    // 350 m³“ und was davon fehlt oder zu viel ist.
+    static QString assignedText(const Water::Result &result);
+    static QString restText(const Water::Result &result);
+
     // Fehlende Stände bleiben leer, damit man sie von Hand eintragen kann.
     bool writePdf(QIODevice *device) const;
 };

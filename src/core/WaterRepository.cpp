@@ -73,6 +73,14 @@ std::optional<WaterSheet> WaterRepository::find(const QString &id)
         sheet.meters[positions.value(query.value(0).toString())].readings.insert(
             query.value(1).toString(), {number(query, 2), number(query, 3)});
     }
+
+    if (!run(QStringLiteral("SELECT meter_id, name, number, start_milli, end_milli"
+                            " FROM main_meter WHERE sheet_id = ? ORDER BY position")))
+        return std::nullopt;
+    while (query.next()) {
+        sheet.mainMeters.append({query.value(0).toString(), query.value(1).toString(),
+                                 query.value(2).toString(), {number(query, 3), number(query, 4)}});
+    }
     return sheet;
 }
 
@@ -173,6 +181,13 @@ bool WaterRepository::check(const WaterSheet &sheet)
             return false;
         }
     }
+    for (const MainMeter &meter : sheet.mainMeters) {
+        if (meter.name.trimmed().isEmpty()) {
+            m_error = QStringLiteral("Bitte jeder Hauptwasseruhr eine Bezeichnung geben. "
+                                     "Beispiel: Haus");
+            return false;
+        }
+    }
     const auto existing = idOf(sheet.houseId, sheet.year);
     if (!existing)
         return false;
@@ -222,6 +237,18 @@ bool WaterRepository::write(const WaterSheet &sheet, const QString &id, bool isN
                      {id, meter.id, it.key(), toVariant(it->startMilli), toVariant(it->endMilli)}))
                 return false;
         }
+    }
+
+    if (!run(QStringLiteral("DELETE FROM main_meter WHERE sheet_id = ?"), {id}))
+        return false;
+    for (qsizetype position = 0; position < sheet.mainMeters.size(); ++position) {
+        const MainMeter &meter = sheet.mainMeters.at(position);
+        if (!run(QStringLiteral("INSERT INTO main_meter (sheet_id, meter_id, position, name,"
+                                " number, start_milli, end_milli) VALUES (?, ?, ?, ?, ?, ?, ?)"),
+                 {id, meter.id, position, Format::cleaned(meter.name),
+                  Format::cleaned(meter.number), toVariant(meter.reading.startMilli),
+                  toVariant(meter.reading.endMilli)}))
+            return false;
     }
     return true;
 }

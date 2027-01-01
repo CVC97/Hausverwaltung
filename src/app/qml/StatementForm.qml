@@ -102,25 +102,8 @@ FormPage {
     }
 
     // Zeigt beim Eintragen, ob bei den Heizkosten ein Betrag fehlt oder vertippt ist.
-    component HeatingCheck: RowLayout {
-        Layout.fillWidth: true
-        spacing: Theme.spacing
-
-        Text {
-            Layout.fillWidth: true
-            text: form.heatingCheck?.sum ?? ""
-            color: Theme.text
-            font.pixelSize: Theme.fontNormal
-            font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-        }
-
-        Text {
-            Layout.alignment: Qt.AlignTop
-            text: form.heatingCheck?.rest ?? ""
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontNormal
-        }
+    component HeatingCheck: CheckLine {
+        check: form.heatingCheck
     }
 
     component CostRow: RowLayout {
@@ -395,58 +378,20 @@ FormPage {
             }
 
             Layout.fillWidth: true
-            Layout.topMargin: 12 // Mieter deutlich voneinander trennen
             visible: !modelData.vacant || form.usesHeating || unclear
             spacing: Theme.fieldSpacing
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.bottomMargin: 12
-                Layout.preferredHeight: Theme.line(1)
-                color: Theme.border
-            }
-
-            // Wie in den Einnahmen: links die Nummer der Wohnung, auf halber Höhe der beiden Zeilen.
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 20
-
-                Text {
-                    objectName: "apartmentNumber" + tenantRow.index
-                    Layout.preferredWidth: form.numberWidth
-                    text: tenantRow.modelData.number
-                    color: Theme.textMuted
-                    font.pixelSize: Theme.fontNormal
-                    onImplicitWidthChanged:
-                        form.numberWidth = Math.max(form.numberWidth, implicitWidth)
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: tenantRow.modelData.vacant ? form.model.vacantText(tenantRow.confirmed)
-                                                         : tenantRow.modelData.tenant
-                        textFormat: Text.PlainText
-                        color: Theme.text
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontNormal
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: tenantRow.modelData.place
-                              + (form.usesPersons && !tenantRow.modelData.vacant
-                                 ? "  ·  " + tenantRow.modelData.persons : "")
-                        textFormat: Text.PlainText
-                        color: Theme.textMuted
-                        wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontNormal
-                    }
-                }
+            TenantHead {
+                objectName: "tenantHead" + tenantRow.index
+                number: tenantRow.modelData.number
+                name: tenantRow.modelData.vacant ? form.model.vacantText(tenantRow.confirmed)
+                                                 : tenantRow.modelData.tenant
+                place: tenantRow.modelData.place
+                       + (form.usesPersons && !tenantRow.modelData.vacant
+                          ? "  ·  " + tenantRow.modelData.persons : "")
+                numberWidth: form.numberWidth
+                onNumberImplicitWidthChanged:
+                    form.numberWidth = Math.max(form.numberWidth, numberImplicitWidth)
             }
 
             ColumnLayout {
@@ -547,18 +492,8 @@ FormPage {
     }
 
     // In niedrigen Fenstern bleibt oben nichts stehen, dann steht der Vergleich am Ende.
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: 12
+    HeatingCheck {
+        atEnd: true
         visible: form.showsHeatingCheck && !form.pinsSections
-        spacing: 16
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.line(2)
-            color: Theme.text
-        }
-
-        HeatingCheck {}
     }
 }

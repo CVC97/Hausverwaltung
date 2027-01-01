@@ -86,6 +86,8 @@ public:
         for (const Water::Share &share : m_data.result.shares)
             drawShare(share);
         drawTotal();
+        if (!m_data.result.mainLines.isEmpty())
+            drawMain();
     }
 
 private:
@@ -237,6 +239,48 @@ private:
         m_page.y = top + 11;
     }
 
+    // Die Hauptwasseruhr als eigene kleine Tabelle, darunter der Vergleich.
+    void drawMain()
+    {
+        const Water::Result &result = m_data.result;
+        constexpr std::array widths{60.0, 35.0, 28.0, 28.0, 28.0};
+        constexpr double rowHeight = 7;
+        constexpr double headHeight = 11;
+        double end = leftEdge;
+        for (const double width : widths)
+            end += width;
+        const auto row = [&](const std::array<QString, 5> &texts, double height) {
+            const double top = m_page.y;
+            double x = leftEdge;
+            m_page.vertical(x, top, height, thick);
+            for (size_t i = 0; i < widths.size(); ++i) {
+                m_page.cell(x, top, widths[i], height, texts[i],
+                            i < 2 ? Qt::AlignLeft : Qt::AlignRight);
+                x += widths[i];
+                m_page.vertical(x, top, height, i + 1 < widths.size() ? thin : thick);
+            }
+            m_page.y = top + height;
+            m_page.horizontal(leftEdge, end, m_page.y, thin);
+        };
+
+        m_page.ensure(6 + headHeight + rowHeight * double(result.mainLines.size()) + 8);
+        m_page.y += 4;
+        m_page.horizontal(leftEdge, end, m_page.y, thick);
+        m_page.setFont(8.5, true);
+        row({u"Hauptwasseruhr"_s, u"Zähler-Nr."_s, u"Stand\n%1"_s.arg(m_data.year),
+             u"Stand\n%1"_s.arg(m_data.year - 1), u"Verbrauch\nm³"_s}, headHeight);
+        m_page.setFont(9);
+        for (const Water::Line &line : result.mainLines)
+            row({line.name, line.number, volumeText(line.endMilli), volumeText(line.startMilli),
+                 line.tooLow() ? u"prüfen"_s : volumeText(line.consumption())}, rowHeight);
+        if (result.mainMilli) {
+            m_page.y += 2;
+            m_page.setFont(9.5, true);
+            m_page.paragraph(WaterTable::assignedText(result) + u" · "_s
+                                 + WaterTable::restText(result), 0);
+        }
+    }
+
     PdfPage &m_page;
     const WaterTable &m_data;
     QStringList m_groups;
@@ -287,6 +331,27 @@ QStringList WaterTable::groups() const
     for (const qsizetype index : std::as_const(chosen))
         groups.append(names.at(index));
     return groups;
+}
+
+QString WaterTable::assignedText(const Water::Result &result)
+{
+    const QString assigned = Format::volume(result.totalMilli);
+    return result.mainMilli
+        ? u"Wasser zugeordnet: %1 von %2 m³"_s.arg(assigned, Format::volume(*result.mainMilli))
+        : u"Wasser zugeordnet: %1 m³"_s.arg(assigned);
+}
+
+QString WaterTable::restText(const Water::Result &result)
+{
+    if (!result.mainMilli) {
+        const bool tooLow = std::any_of(result.mainLines.begin(), result.mainLines.end(),
+                                        [](const Water::Line &line) { return line.tooLow(); });
+        return tooLow ? u"Hauptwasseruhr prüfen"_s : u"Hauptwasseruhr fehlt noch"_s;
+    }
+    const qint64 rest = *result.mainMilli - result.totalMilli;
+    return rest > 0   ? u"%1 m³ nicht zugeordnet"_s.arg(Format::volume(rest))
+           : rest < 0 ? u"%1 m³ zu viel"_s.arg(Format::volume(-rest))
+                      : u"Alles zugeordnet"_s;
 }
 
 QString WaterTable::fileName() const

@@ -255,6 +255,18 @@ const QList<QStringList> &migrations()
             // NULL = nicht bekannt, vielleicht fehlt nur ein früherer Mieter.
             QStringLiteral("ALTER TABLE apartment ADD COLUMN vacant_since TEXT"),
         },
+        {
+            // Hauptwasseruhren des Hauses. Spalten wie bei water_meter und water_reading.
+            QStringLiteral("CREATE TABLE main_meter ("
+                           " sheet_id TEXT NOT NULL REFERENCES water_sheet(id) ON DELETE CASCADE,"
+                           " meter_id TEXT NOT NULL,"
+                           " position INTEGER NOT NULL,"
+                           " name TEXT NOT NULL,"
+                           " number TEXT NOT NULL,"
+                           " start_milli INTEGER,"
+                           " end_milli INTEGER,"
+                           " PRIMARY KEY (sheet_id, meter_id))"),
+        },
     };
     return list;
 }

@@ -27,6 +27,15 @@ struct WaterMeter
     QHash<QString, WaterReading> readings = {}; // Schlüssel: ID des Mietverhältnisses
 };
 
+// Hauptwasseruhr des Hauses. Meist gibt es eine, nach einem Tausch in dem Jahr zwei.
+struct MainMeter
+{
+    QString id; // UUID, in allen Jahren dieselbe
+    QString name;
+    QString number;
+    WaterReading reading = {};
+};
+
 // Wasserstände eines Hauses für ein Kalenderjahr.
 struct WaterSheet
 {
@@ -34,6 +43,7 @@ struct WaterSheet
     QString houseId;
     int year = 0;
     QList<WaterMeter> meters;
+    QList<MainMeter> mainMeters = {};
 };
 
 // Berechnet aus den Ständen, was jeder Mieter verbraucht hat.
@@ -72,6 +82,9 @@ struct Result
     QList<Share> shares; // nach Wohnung, dann nach Einzug
     qint64 totalMilli = 0;
     QStringList problems;
+    // Hauptwasseruhren, nur zum Vergleich: Fehlt dort etwas, ist das kein Problem.
+    QList<Line> mainLines = {};
+    std::optional<qint64> mainMilli = {}; // leer, solange ein Stand fehlt oder nicht stimmt
 };
 
 // previous sind die Stände des Vorjahres, nullptr, wenn es sie nicht gibt.

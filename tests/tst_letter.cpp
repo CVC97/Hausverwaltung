@@ -148,6 +148,20 @@ private slots:
         table.result.shares[1].lines.clear();
         QCOMPARE(pages(table), 1);
         QCOMPARE(pages(waterExample(12)), 1);
+        // Mit Hauptwasseruhr, auch solange sie noch nicht abgelesen ist.
+        WaterTable main = waterExample(7);
+        main.result.totalMilli = 378000;
+        main.result.mainLines = {{u"h"_s, u"Hauptwasseruhr"_s, u"7"_s, 100000, {}, {}}};
+        QCOMPARE(WaterTable::assignedText(main.result), u"Wasser zugeordnet: 378 m³"_s);
+        QCOMPARE(WaterTable::restText(main.result), u"Hauptwasseruhr fehlt noch"_s);
+        QCOMPARE(pages(main), 1);
+        main.result.mainLines[0].endMilli = 490500;
+        main.result.mainMilli = 390500;
+        QCOMPARE(WaterTable::assignedText(main.result), u"Wasser zugeordnet: 378 von 390,5 m³"_s);
+        QCOMPARE(WaterTable::restText(main.result), u"12,5 m³ nicht zugeordnet"_s);
+        QCOMPARE(pages(main), 1);
+        main.result.mainMilli = 377000;
+        QCOMPARE(WaterTable::restText(main.result), u"1 m³ zu viel"_s);
         QCOMPARE(pages(waterExample(30)), 3);
         for (Water::Share &share : table.result.shares)
             share.lines.clear();

@@ -33,6 +33,7 @@ set(qml_files
     qml/ButtonPanel.qml
     qml/ButtonRow.qml
     qml/Breadcrumbs.qml
+    qml/CheckLine.qml
     qml/ChoiceButton.qml
     qml/ChoiceRow.qml
     qml/ConfirmDialog.qml
@@ -65,6 +66,7 @@ set(qml_files
     qml/ApartmentForm.qml
     qml/TenancyForm.qml
     qml/TenancyPage.qml
+    qml/TenantHead.qml
     qml/StatementForm.qml
     qml/Tip.qml
     qml/UpdatePanel.qml

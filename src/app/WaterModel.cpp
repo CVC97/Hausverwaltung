@@ -2,6 +2,7 @@
 
 #include "Billing.h"
 #include "Format.h"
+#include "WaterTable.h"
 
 #include <QUuid>
 
@@ -10,6 +11,10 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+
+const QString mainKey = u"main"_s;
+const QString mainName = u"Hauptwasseruhr"_s;
+const QString mainMeterName = u"Haus"_s; // Bezeichnung der vorgeschlagenen Zeile
 
 QString volumeText(const std::optional<qint64> &milli)
 {
@@ -31,6 +36,44 @@ bool movedOut(const Tenancy &tenancy, int year)
     return tenancy.end && *tenancy.end < QDate(year, 12, 31);
 }
 
+QVariantList lineTexts(const QList<Water::Line> &lines)
+{
+    QVariantList result;
+    for (const Water::Line &line : lines) {
+        const auto consumption = line.consumption();
+        result.append(QVariantMap{
+            {u"name"_s, line.name},
+            {u"number"_s, line.number},
+            {u"start"_s, line.startMilli ? volumeText(line.startMilli) : u"fehlt"_s},
+            {u"end"_s, line.endMilli ? volumeText(line.endMilli) : u"fehlt"_s},
+            {u"consumption"_s, consumption ? withUnit(consumption)
+                                           : line.tooLow() ? u"prüfen"_s : u"–"_s}});
+    }
+    return result;
+}
+
+QVariantMap checkTexts(const Water::Result &result)
+{
+    if (result.mainLines.isEmpty())
+        return {};
+    return {{u"sum"_s, WaterTable::assignedText(result)}, {u"rest"_s, WaterTable::restText(result)}};
+}
+
+QVariantMap meterValues(const QString &id, const QString &apartmentId, const QString &name,
+                        const QString &number, const QVariantMap &readings = {})
+{
+    return {{u"id"_s, id},
+            {u"apartmentId"_s, apartmentId},
+            {u"name"_s, name},
+            {u"number"_s, number},
+            {u"readings"_s, readings}};
+}
+
+QVariantMap readingValues(const WaterReading &reading)
+{
+    return {{u"start"_s, volumeText(reading.startMilli)}, {u"end"_s, volumeText(reading.endMilli)}};
+}
+
 // Beschriftung der beiden Stände, bei einem Mieterwechsel ohne Jahr.
 QString startLabel(const Tenancy &tenancy, int year)
 {
@@ -42,15 +85,15 @@ QString endLabel(const Tenancy &tenancy, int year)
     return movedOut(tenancy, year) ? u"Auszug"_s : u"Stand %1"_s.arg(year);
 }
 
-// „Muster“ oder „Muster, ab 01.04.2025 bis 31.10.2025“, wenn er nicht das ganze Jahr hier war.
-QString tenantText(const Tenancy &tenancy, int year)
+// „EG links“ oder „EG links, 01.04.2025 bis 31.10.2025“, wenn er nicht das ganze Jahr hier war.
+// Wie in der Abrechnung.
+QString placeText(const QString &apartment, const Tenancy &tenancy, int year)
 {
-    QStringList period;
-    if (movedIn(tenancy, year))
-        period << u"ab "_s + Format::date(tenancy.start);
-    if (movedOut(tenancy, year))
-        period << u"bis "_s + Format::date(*tenancy.end);
-    return period.isEmpty() ? tenancy.tenant : tenancy.tenant + u", "_s + period.join(u' ');
+    if (!movedIn(tenancy, year) && !movedOut(tenancy, year))
+        return apartment;
+    return u"%1, %2 bis %3"_s.arg(
+        apartment, Format::date(std::max(tenancy.start, QDate(year, 1, 1))),
+        Format::date(movedOut(tenancy, year) ? *tenancy.end : QDate(year, 12, 31)));
 }
 
 std::optional<int> parseYear(const QString &text)
@@ -115,28 +158,27 @@ QVariantMap WaterModel::sheet(const QString &id)
     if (!result)
         return {{u"problems"_s, m_repository.errorString()}};
     QVariantList shares;
-    for (const Water::Share &share : result->shares) {
-        QVariantList lines;
-        for (const Water::Line &line : share.lines) {
-            const auto consumption = line.consumption();
-            lines.append(QVariantMap{
-                {u"name"_s, line.name},
-                {u"number"_s, line.number},
-                {u"start"_s, line.startMilli ? volumeText(line.startMilli) : u"fehlt"_s},
-                {u"end"_s, line.endMilli ? volumeText(line.endMilli) : u"fehlt"_s},
-                {u"consumption"_s, consumption ? withUnit(consumption)
-                                               : line.tooLow() ? u"prüfen"_s : u"–"_s}});
-        }
+    if (!result->mainLines.isEmpty())
         shares.append(QVariantMap{
-            {u"apartment"_s, share.apartmentName},
+            {u"tenant"_s, mainName},
+            {u"apartmentNumber"_s, QString()},
+            {u"place"_s, u"Ganzes Haus"_s},
+            {u"startLabel"_s, u"Stand %1"_s.arg(sheet->year - 1)},
+            {u"endLabel"_s, u"Stand %1"_s.arg(sheet->year)},
+            {u"sum"_s, result->mainMilli ? withUnit(result->mainMilli) : u"unvollständig"_s},
+            {u"lines"_s, lineTexts(result->mainLines)}});
+    for (const Water::Share &share : result->shares) {
+        shares.append(QVariantMap{
+            {u"place"_s, placeText(share.apartmentName, share.tenancy, sheet->year)},
             {u"apartmentNumber"_s, QString::number(share.apartmentNumber)},
-            {u"tenant"_s, tenantText(share.tenancy, sheet->year)},
+            {u"tenant"_s, share.tenancy.tenant},
             {u"startLabel"_s, startLabel(share.tenancy, sheet->year)},
             {u"endLabel"_s, endLabel(share.tenancy, sheet->year)},
             {u"sum"_s, share.sumMilli ? withUnit(share.sumMilli) : u"unvollständig"_s},
-            {u"lines"_s, lines}});
+            {u"lines"_s, lineTexts(share.lines)}});
     }
-    return {{u"summary"_s, u"Gesamtverbrauch %1"_s.arg(withUnit(result->totalMilli))
+    return {{u"check"_s, checkTexts(*result)},
+            {u"summary"_s, u"Gesamtverbrauch %1"_s.arg(withUnit(result->totalMilli))
                                + (result->problems.isEmpty() ? QString() : u" (vorläufig)"_s)},
             {u"problems"_s, result->problems.isEmpty()
                                 ? QString()
@@ -153,35 +195,43 @@ QVariantMap WaterModel::values(const QString &id)
     for (const WaterMeter &meter : sheet->meters) {
         QVariantMap readings;
         for (auto it = meter.readings.begin(); it != meter.readings.end(); ++it)
-            readings.insert(it.key(), QVariantMap{{u"start"_s, volumeText(it->startMilli)},
-                                                  {u"end"_s, volumeText(it->endMilli)}});
-        meters.append(QVariantMap{{u"id"_s, meter.id},
-                                  {u"apartmentId"_s, meter.apartmentId},
-                                  {u"name"_s, meter.name},
-                                  {u"number"_s, meter.number},
-                                  {u"readings"_s, readings}});
+            readings.insert(it.key(), readingValues(*it));
+        meters.append(meterValues(meter.id, meter.apartmentId, meter.name, meter.number, readings));
     }
+    addMainMeters(meters, *sheet);
     return {{u"id"_s, sheet->id},
             {u"year"_s, QString::number(sheet->year)},
             {u"meters"_s, meters}};
 }
 
+void WaterModel::addMainMeters(QVariantList &meters, const WaterSheet &sheet)
+{
+    for (const MainMeter &meter : sheet.mainMeters)
+        meters.append(meterValues(meter.id, mainKey, meter.name, meter.number,
+                                  {{mainKey, readingValues(meter.reading)}}));
+    if (!sheet.mainMeters.isEmpty())
+        return;
+    const auto before = std::find_if(m_sheets.begin(), m_sheets.end(), [&](const WaterSheet &s) {
+        return s.year == sheet.year - 1;
+    });
+    const auto previous = before != m_sheets.end() ? m_repository.find(before->id) : std::nullopt;
+    if (previous && !previous->mainMeters.isEmpty()) {
+        for (const MainMeter &meter : previous->mainMeters)
+            meters.append(meterValues(meter.id, mainKey, meter.name, meter.number));
+    } else {
+        meters.append(meterValues(newMeterId(), mainKey, mainMeterName, {}));
+    }
+}
+
 QVariantMap WaterModel::defaults()
 {
     QVariantList meters;
-    const auto add = [&meters](const QString &id, const QString &apartmentId, const QString &name,
-                               const QString &number) {
-        meters.append(QVariantMap{{u"id"_s, id},
-                                  {u"apartmentId"_s, apartmentId},
-                                  {u"name"_s, name},
-                                  {u"number"_s, number},
-                                  {u"readings"_s, QVariantMap()}});
-    };
     if (!m_sheets.isEmpty()) {
         const auto last = m_repository.find(m_sheets.constFirst().id);
         if (last) {
             for (const WaterMeter &meter : last->meters)
-                add(meter.id, meter.apartmentId, meter.name, meter.number);
+                meters.append(meterValues(meter.id, meter.apartmentId, meter.name, meter.number));
+            addMainMeters(meters, {{}, m_houseId, last->year + 1, {}});
             return {{u"year"_s, QString::number(last->year + 1)}, {u"meters"_s, meters}};
         }
     }
@@ -189,8 +239,10 @@ QVariantMap WaterModel::defaults()
     const QVariantList apartments = this->apartments();
     for (const QVariant &apartment : apartments) {
         for (const QString &name : {u"Bad"_s, u"Keller"_s})
-            add(newMeterId(), apartment.toMap().value(u"id"_s).toString(), name, {});
+            meters.append(
+                meterValues(newMeterId(), apartment.toMap().value(u"id"_s).toString(), name, {}));
     }
+    addMainMeters(meters, {});
     return {{u"year"_s, QString::number(QDate::currentDate().year() - 1)}, {u"meters"_s, meters}};
 }
 
@@ -207,6 +259,11 @@ QVariantList WaterModel::apartments()
     return result;
 }
 
+QString WaterModel::mainId() const
+{
+    return mainKey;
+}
+
 QVariantList WaterModel::tenants(const QString &year)
 {
     const auto number = parseYear(year);
@@ -214,13 +271,19 @@ QVariantList WaterModel::tenants(const QString &year)
     const auto tenancies = m_tenancies.ofHouse(m_houseId);
     if (!number || !apartments || !tenancies)
         return {};
-    QVariantList result;
+    QVariantList result{QVariantMap{{u"id"_s, mainKey},
+                                    {u"apartmentId"_s, mainKey},
+                                    {u"tenant"_s, mainName},
+                                    {u"place"_s, QString()},
+                                    {u"startLabel"_s, u"Stand %1"_s.arg(*number - 1)},
+                                    {u"endLabel"_s, u"Stand %1"_s.arg(*number)}}};
     for (const Apartment &apartment : *apartments) {
         const QList<Tenancy> here = Billing::inYear(*tenancies, apartment.id, *number);
         for (const Tenancy &tenancy : here)
             result.append(QVariantMap{{u"id"_s, tenancy.id},
                                       {u"apartmentId"_s, apartment.id},
-                                      {u"text"_s, tenantText(tenancy, *number)},
+                                      {u"tenant"_s, tenancy.tenant},
+                                      {u"place"_s, placeText(apartment.name, tenancy, *number)},
                                       {u"startLabel"_s, startLabel(tenancy, *number)},
                                       {u"endLabel"_s, endLabel(tenancy, *number)}});
     }
@@ -259,16 +322,21 @@ QVariantMap WaterModel::previous(const QString &id, const QString &year)
     blank->year = *number;
     for (WaterMeter &meter : blank->meters)
         meter.readings.clear();
+    for (MainMeter &meter : blank->mainMeters)
+        meter.reading = {};
     const auto evaluated = m_repository.evaluate(*blank);
     QVariantMap result;
     if (!evaluated)
         return result;
-    for (const Water::Share &share : evaluated->shares) {
-        for (const Water::Line &line : share.lines) {
+    const auto add = [&result](const QList<Water::Line> &lines) {
+        for (const Water::Line &line : lines) {
             if (line.previousMilli)
                 result.insert(line.meterId, volumeText(line.previousMilli));
         }
-    }
+    };
+    add(evaluated->mainLines);
+    for (const Water::Share &share : evaluated->shares)
+        add(share.lines);
     return result;
 }
 
@@ -283,13 +351,8 @@ QVariantMap WaterModel::consumption(const QString &start, const QString &end) co
     return {{u"text"_s, withUnit(line.consumption())}, {u"tooLow"_s, line.tooLow()}};
 }
 
-QString WaterModel::save(const QVariantMap &values)
+WaterSheet WaterModel::parse(const QVariantMap &values, QString &problem)
 {
-    const auto fail = [this](const QString &message) {
-        setError(message);
-        return QString();
-    };
-
     WaterSheet sheet;
     sheet.id = values.value(u"id"_s).toString();
     sheet.houseId = m_houseId;
@@ -313,16 +376,43 @@ QString WaterModel::save(const QVariantMap &values)
             const QString start = reading.value(u"start"_s).toString().trimmed();
             const QString end = reading.value(u"end"_s).toString().trimmed();
             const WaterReading result{Format::parseVolume(start), Format::parseVolume(end)};
-            if ((!start.isEmpty() && !result.startMilli) || (!end.isEmpty() && !result.endMilli))
-                return fail(u"Ein Zählerstand von „%1“ ist ungültig. Beispiel: 82 oder 82,5"_s
-                                .arg(tenant.value(u"text"_s).toString()));
+            if (problem.isEmpty()
+                && ((!start.isEmpty() && !result.startMilli) || (!end.isEmpty() && !result.endMilli)))
+                problem = u"Ein Zählerstand von „%1“ ist ungültig. Beispiel: 82 oder 82,5"_s
+                              .arg(tenant.value(u"tenant"_s).toString());
             if (result.startMilli || result.endMilli)
                 meter.readings.insert(id, result);
         }
         if (meter.name.isEmpty() && meter.number.isEmpty() && meter.readings.isEmpty())
             continue; // leere Zeile
-        sheet.meters.append(meter);
+        if (meter.apartmentId == mainKey)
+            sheet.mainMeters.append(
+                {meter.id, meter.name, meter.number, meter.readings.value(mainKey)});
+        else
+            sheet.meters.append(meter);
     }
+    return sheet;
+}
+
+QVariantMap WaterModel::mainCheck(const QVariantMap &values)
+{
+    QString ignored;
+    const WaterSheet sheet = parse(values, ignored);
+    const auto result = sheet.year > 0 ? m_repository.evaluate(sheet) : std::nullopt;
+    return result ? checkTexts(*result) : QVariantMap();
+}
+
+QString WaterModel::save(const QVariantMap &values)
+{
+    const auto fail = [this](const QString &message) {
+        setError(message);
+        return QString();
+    };
+
+    QString problem;
+    WaterSheet sheet = parse(values, problem);
+    if (!problem.isEmpty())
+        return fail(problem);
 
     // Nur Abweichungen speichern: So wirkt eine Korrektur im Vorjahr auch hier.
     const auto evaluated = m_repository.evaluate(sheet);
@@ -339,6 +429,16 @@ QString WaterModel::save(const QVariantMap &values)
                     it->startMilli.reset();
             }
         }
+    }
+
+    for (const Water::Line &line : evaluated->mainLines) {
+        const auto it = std::find_if(sheet.mainMeters.begin(), sheet.mainMeters.end(),
+                                     [&](const MainMeter &m) { return m.id == line.meterId; });
+        // Die vorgeschlagene Zeile, mit der nichts gemacht wurde.
+        if (line.name == mainMeterName && line.number.isEmpty() && !line.startMilli && !line.endMilli)
+            sheet.mainMeters.erase(it);
+        else if (line.previousMilli && line.startMilli == line.previousMilli)
+            it->reading.startMilli.reset();
     }
 
     if (!m_repository.save(sheet))

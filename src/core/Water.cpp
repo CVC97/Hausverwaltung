@@ -78,6 +78,26 @@ Water::Result Water::evaluate(const WaterSheet &sheet, const WaterSheet *previou
             result.shares.append(share);
         }
     }
+    qint64 mainSum = 0;
+    bool mainComplete = !sheet.mainMeters.isEmpty();
+    for (const MainMeter &meter : sheet.mainMeters) {
+        Line line{meter.id, meter.name, meter.number, meter.reading.startMilli, {},
+                  meter.reading.endMilli};
+        if (previous) {
+            for (const MainMeter &before : previous->mainMeters) {
+                if (before.id == meter.id)
+                    line.previousMilli = before.reading.endMilli;
+            }
+        }
+        if (!line.startMilli)
+            line.startMilli = line.previousMilli;
+        const auto consumption = line.consumption();
+        mainComplete = mainComplete && consumption;
+        mainSum += consumption.value_or(0);
+        result.mainLines.append(line);
+    }
+    if (mainComplete)
+        result.mainMilli = mainSum;
     addNames(result.problems, QStringLiteral("Stand fehlt"), incomplete);
     addNames(result.problems, QStringLiteral("Neuer Stand niedriger als der alte"), tooLow);
     addNames(result.problems, QStringLiteral("Kein Zähler eingetragen"), withoutMeter);

@@ -219,7 +219,7 @@ private slots:
                   u"INSERT INTO apartment (id, house_id, name) VALUES ('a', '%1', 'Wohnung 2'),"
                   u" ('b', '%1', '2. OG'), ('c', '%1', '1. OG rechts'), ('d', '%1', '1. OG links'),"
                   u" ('e', '%1', 'EG'), ('f', '%1', 'EG')"_s.arg(house),
-                  u"DROP TABLE vacancy_value"_s,
+                  u"DROP TABLE vacancy_value"_s, u"DROP TABLE main_meter"_s,
                   u"ALTER TABLE apartment DROP COLUMN vacant_since"_s,
                   u"ALTER TABLE tenancy DROP COLUMN title"_s,
                   u"PRAGMA user_version = 10"_s})
@@ -971,6 +971,57 @@ private slots:
         QCOMPARE(rows(u"water_sheet"_s), 0);
     }
 
+    // Die Hauptwasseruhr dient nur zum Vergleich und ändert am Verbrauch der Mieter nichts.
+    void mainMeterIsComparedWithTenants()
+    {
+        const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
+        QVERIFY(addTenancy(apartment, u"A"_s, {2020, 1, 1}));
+        const QString a = TenancyRepository(*m_db).ofApartment(apartment)->at(0).id;
+        const QString house = HouseRepository(*m_db).all()->at(0).id;
+        WaterRepository repository(*m_db);
+        WaterSheet first{{}, house, 2024, {{u"bad"_s, apartment, u"Bad"_s, {}, {{a, {0, 30000}}}}},
+                         {{u"haupt"_s, u"Hauptwasseruhr"_s, u"7"_s, {100000, 135000}}}};
+        WaterSheet second{{}, house, 2025, {{u"bad"_s, apartment, u"Bad"_s, {}, {{a, {{}, 70000}}}}},
+                          {{u"haupt"_s, u"Hauptwasseruhr"_s, u"7"_s, {{}, 180500}}}};
+        QVERIFY2(repository.save(first), qPrintable(repository.errorString()));
+        QVERIFY2(repository.save(second), qPrintable(repository.errorString()));
+
+        // Der alte Stand kommt aus dem Vorjahr.
+        const WaterSheet stored = *repository.find(second.id);
+        QCOMPARE(stored.mainMeters.size(), 1);
+        QCOMPARE(stored.mainMeters.at(0).number, u"7"_s);
+        QVERIFY(!stored.mainMeters.at(0).reading.startMilli);
+        Water::Result result = *repository.evaluate(stored);
+        QCOMPARE(result.mainLines.at(0).startMilli, std::optional<qint64>(135000));
+        QCOMPARE(result.mainMilli, std::optional<qint64>(45500));
+        QCOMPARE(result.totalMilli, 40000);
+        QVERIFY(result.problems.isEmpty());
+
+        // Nach einem Tausch zählen beide zusammen.
+        second.mainMeters[0].reading.endMilli = 150000;
+        second.mainMeters.append({u"neu"_s, u"Hauptwasseruhr neu"_s, {}, {0, 26000}});
+        QCOMPARE(repository.evaluate(second)->mainMilli, std::optional<qint64>(41000));
+
+        // Fehlt ein Stand oder ist er zu niedrig, bleiben die Wasserstände trotzdem vollständig.
+        second.mainMeters[1].reading.endMilli.reset();
+        QVERIFY(!repository.evaluate(second)->mainMilli);
+        second.mainMeters.removeLast();
+        second.mainMeters[0].reading.endMilli = 1000;
+        result = *repository.evaluate(second);
+        QVERIFY(!result.mainMilli);
+        QVERIFY(result.problems.isEmpty());
+        QCOMPARE(repository.consumption(house, 2025)->value(a), 40000);
+
+        second.mainMeters[0].name = u" "_s;
+        QVERIFY(!repository.save(second));
+        second.mainMeters.clear();
+        QVERIFY(repository.save(second));
+        QVERIFY(!repository.evaluate(second)->mainMilli);
+        QCOMPARE(rows(u"main_meter"_s), 1);
+        QVERIFY(repository.remove(first.id));
+        QCOMPARE(rows(u"main_meter"_s), 0);
+    }
+
     void vacantYearHasNoLastReading()
     {
         const QString apartment = addApartment(u"Haus"_s, u"EG"_s);
@@ -1172,6 +1223,7 @@ private slots:
                                    u"ALTER TABLE apartment DROP COLUMN number"_s,
                                    u"ALTER TABLE apartment DROP COLUMN position"_s,
                                    u"DROP TABLE cleared_reading"_s, u"DROP TABLE water_reading"_s,
+                                   u"DROP TABLE main_meter"_s,
                                    u"DROP TABLE water_meter"_s, u"DROP TABLE water_sheet"_s,
                                    u"DROP TABLE cleared_deviation"_s, u"DROP TABLE payment"_s,
                                    u"DROP TABLE person_change"_s,

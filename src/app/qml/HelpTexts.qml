@@ -67,7 +67,8 @@ QtObject {
         water: {
             title: "Wasserstände eines Jahres",
             about: "Was jeder Mieter in diesem Jahr verbraucht hat. Der Verbrauch kommt von hier "
-                   + "in die Abrechnung, wenn dort nach m³ verteilt wird.",
+                   + "in die Abrechnung, wenn dort nach m³ verteilt wird. Ganz oben steht, wie "
+                   + "viel vom Wasser der Hauptwasseruhr den Mietern zugeordnet ist.",
             actions: ["Zum Ablesen ausdrucken: Fehlende Stände bleiben im PDF frei und lassen sich "
                       + "von Hand eintragen"],
             symbols: [{ symbol: "printer", text: "Liste als PDF zum Drucken erstellen" },
@@ -174,7 +175,9 @@ QtObject {
             title: "Wasserstände eintragen",
             about: "Für jeden Zähler den Stand am Jahresende, nach einem Auszug den Stand an diesem "
                    + "Tag. Fehlt noch einer, können Sie trotzdem speichern.",
-            actions: ["Eingabetaste: zum nächsten neuen Stand",
+            actions: ["Hauptwasseruhr: Unter „Stände je Mieter“ steht, wie viel von ihrem Wasser "
+                      + "den Mietern schon zugeordnet ist",
+                      "Eingabetaste: zum nächsten neuen Stand",
                       "Alten Stand leeren: Es gilt wieder der zuletzt abgelesene"],
             symbols: [{ symbol: "plus", text: "Zähler hinzufügen, zum Beispiel nach einem Tausch" }]
         }
